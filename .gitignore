@@ -1,0 +1,8 @@
+# Private Invitation Code
+invites-private.json
+
+# Private Credentials
+.env
+
+# Dependencies
+node_modules/
