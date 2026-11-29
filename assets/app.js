@@ -1,869 +1,106 @@
-import { firebaseConfig, avatars, statuses } from "./config.js";
-import { games, choices, guesses, polls, trivia, bingo, quests, nudges } from "./content.js";
-import { list, ids, accepted, bingoLines, shuffled, boardState } from "./engine.js";
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {
-	getAuth,
-	onAuthStateChanged,
-	createUserWithEmailAndPassword,
-	signInWithEmailAndPassword,
-	signOut,
-	deleteUser
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {
-	getDatabase,
-	ref,
-	get,
-	set,
-	update,
-	push,
-	onValue,
-	serverTimestamp,
-	runTransaction,
-	onDisconnect,
-	query,
-	orderByChild,
-	endAt
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-const el = document.querySelector("#app");
-const esc = x =>
-	String(x ?? "").replace(
-		/[&<>"']/g,
-		c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
-	);
-const btn = (label, action, arg = "", cls = "secondary") =>
-	`<button class="${cls}" data-action="${action}" data-arg="${esc(arg)}">${esc(label)}</button>`;
-const card = s => `<div class="card">${s}</div>`;
-const heading = (e, h, d = "") =>
-	`<div class="eyebrow">${esc(e)}</div><h1>${esc(h)}</h1>${d ? `<p class="muted">${esc(d)}</p>` : ""}`;
-let auth,
-	db,
-	uid = "",
-	me = null,
-	people = {},
-	presence = {},
-	index = {},
-	sessions = {},
-	inbox = {},
-	answerCache = {},
-	unsubs = [],
-	sessionUnsubs = {},
-	screen = "home",
-	gameId = "",
-	selected = [],
-	chosenGame = "guess",
-	avatar = 0,
-	registering = false,
-	busy = false,
-	error = "",
-	portal = "login",
-	connected = false,
-	connectionRef = null,
-	notice = "";
-const CHAT_TTL = 8 * 60 * 60 * 1000;
-let chatPeer = "",
-	chatMessages = {},
-	chatOff = null,
-	chatError = "",
-	chatTimer = null,
-	serverOffset = 0,
-	clockReady = false,
-	cleaning = false;
-const serverNow = () => Date.now() + serverOffset;
-const chatPath = (a, b) => "chats/" + [a, b].sort().join("/");
-function closeChat() {
-	if (chatOff) chatOff();
-	chatOff = null;
-	chatPeer = "";
-	chatMessages = {};
-	chatError = "";
-}
-function stopChat() {
-	closeChat();
-	clearInterval(chatTimer);
-	chatTimer = null;
-	clockReady = false;
-	serverOffset = 0;
-}
-function openChat(peer) {
-	closeChat();
-	chatPeer = peer;
-	screen = "chat";
-	chatOff = onValue(
-		R(chatPath(uid, peer)),
-		snap => {
-			chatMessages = snap.val() || {};
-			drawChat();
-		},
-		() => {
-			chatError = "Chat tidak dapat diakses. Periksa Firebase Rules.";
-			drawChat();
-		}
-	);
-	render();
-}
-function drawChat() {
-	let pane = el.querySelector("#chat-log");
-	if (!pane || screen !== "chat") return;
-	let nearBottom = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 70;
-	let rows = Object.entries(chatMessages)
-		.filter(([k, m]) => clockReady && m.at > serverNow() - CHAT_TTL)
-		.sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0]));
-	pane.innerHTML = chatError
-		? `<p class="error">${esc(chatError)}</p>`
-		: rows.length
-			? rows
-					.map(
-						([k, m]) =>
-							`<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}"><div>${esc(m.text)}</div><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small></div>`
-					)
-					.join("")
-			: '<p class="muted center">No recent messages. Say something unnecessary.</p>';
-	if (nearBottom) pane.scrollTop = pane.scrollHeight;
-}
-async function cleanChats() {
-	if (cleaning || !uid || !me || !connected || !clockReady) return;
-	cleaning = true;
-	let self = uid;
-	try {
-		for (let peer of Object.keys(people).filter(p => p !== self)) {
-			if (uid !== self || !me) break;
-			let path = chatPath(self, peer);
-			let snap = await get(query(R(path), orderByChild("at"), endAt(serverNow() - CHAT_TTL)));
-			let patch = {};
-			snap.forEach(m => {
-				patch[m.key] = null;
-			});
-			if (Object.keys(patch).length && uid === self) await update(R(path), patch);
-		}
-	} catch (e) {
-		console.warn("Chat cleanup:", e.code || e.message);
-	} finally {
-		cleaning = false;
-	}
-}
-async function sendChat(form) {
-	let peer = chatPeer,
-		self = uid,
-		field = form.elements.message,
-		text = field.value.trim();
-	if (!text || text.length > 500 || !peer || !connected) return;
-	let button = form.querySelector("button");
-	button.disabled = true;
-	try {
-		await set(push(R(chatPath(self, peer))), { from: self, text, at: serverTimestamp() });
-		if (field.value.trim() === text) field.value = "";
-	} catch (e) {
-		chatError = "Pesan gagal dikirim. Coba lagi.";
-		drawChat();
-	} finally {
-		button.disabled = false;
-	}
-}
-const R = (p = "") => (p === "" ? ref(db) : ref(db, p));
+import {calculate,outcome,roundGames,questionIndex,questionAt,taskList} from './results.js';
+import {addReceipt,receipt,counters,publicSummary,wibDay,achievementLabels,awardAuthor} from './statistics.js';
+import {modesFor,poolFor,choosePool,selectionFields,customData,customLabel} from './questions.js';
+import {firebaseConfig,avatars,statuses} from './config.js';
+import {games,choices,guesses,polls,trivia,bingo,quests,nudges,banks,modeLabels,instructions} from './content.js';
+import {list,ids,accepted,bingoLines,shuffled,boardState} from './engine.js';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getDatabase,ref,get,set,update,push,onValue,serverTimestamp,runTransaction,onDisconnect,query,orderByChild,endAt} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+const el=document.querySelector('#app');
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(label,action,arg='',cls='secondary')=>`<button class="${cls}" data-action="${action}" data-arg="${esc(arg)}">${esc(label)}</button>`;
+const card=(s)=>`<div class="card">${s}</div>`;
+const heading=(e,h,d='')=>`<div class="eyebrow">${esc(e)}</div><h1>${esc(h)}</h1>${d?`<p class="muted">${esc(d)}</p>`:''}`;
+let auth,db,uid='',me=null,people={},presence={},index={},sessions={},inbox={},answerCache={},unsubs=[],sessionUnsubs={},screen='home',gameId='',selected=[],chosenGame='guess',avatar=0,registering=false,busy=false,error='',portal='login',connected=false,connectionRef=null,notice='';
+let stats={},statsReady=false,pendingStats={},leaderboard={},customMine={},customCommunity={},drafts={},alerts={},prefs={sound:false,quiet:false},seenAlerts=new Set(),alertsReady=false,finalizing=new Set(),cleanupBusy=false,aggregateBusy=false,peerForStats='',roundCount=10,mode='mixed',source='personal',rematchOf='',questionType='guess';
+const DAY=86400000;
+const defaultPrefs={sound:false,quiet:false,chat:true,nudge:true,note:true,invite:true,activity:true,achievement:true,victorySound:true};
+const socialTypes=['chat','note','nudge'];
+const alertText={chat:'A little distraction.',nudge:"You've been nudged.",note:'Someone left you a little something.',invite:'Someone needs a worthy opponent.',rematch:"This isn't over.",accept:'Challenge accepted.',turn:'The ball is in your court.',answered:"Someone's waiting for you.",result:'The results are in.',achievement:'Unnecessary achievement unlocked.'};
+let audio;
+function tone(type){if(!prefs.sound||prefs.quiet||!audio||audio.state!=='running'||type==='answered'||(type==='result'&&!prefs.victorySound))return;try{let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=type==='nudge'?440:type==='result'?880:660;g.gain.setValueAtTime(.045,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.2);}catch{}}
+document.addEventListener('pointerdown',()=>{try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}},{passive:true});
+function toast(text,type,key){if(prefs.quiet||document.hidden||!allowedAlert(type))return;let t=document.createElement('div');t.className='v12-toast';t.setAttribute('role','status');t.textContent=text;if(key){let b=document.createElement('button');b.textContent='Open';b.className='secondary';b.onclick=()=>{t.remove();act(()=>readAlert(key))};t.append(b);}document.body.append(t);tone(type);setTimeout(()=>t.remove(),4000);}
+const alertTTL=a=>socialTypes.includes(a.type)?CHAT_TTL:DAY;
+const liveAlerts=()=>list(alerts).filter(([k,a])=>clockReady&&a.at>serverNow()-alertTTL(a));
+const unread=()=>liveAlerts().filter(([k,a])=>!a.readAt).length;
+const unreadPeer=u=>liveAlerts().filter(([k,a])=>a.type==='chat'&&a.from===u&&!a.readAt).length;
+const allowedAlert=t=>prefs[(['invite','rematch','accept'].includes(t)?'invite':['turn','answered','result'].includes(t)?'activity':t)]!==false;
+function claimToast(k){try{let key='odot-toast:'+uid,old=JSON.parse(localStorage.getItem(key)||'[]');if(old.includes(k))return false;localStorage.setItem(key,JSON.stringify([...old,k].slice(-120)));}catch{}return true;}
+function refreshBell(){let b=el.querySelector('[data-action="nav"][data-arg="notifications"]');if(b)b.textContent='🔔 '+unread();}
+function alertUpdate(v){alerts=v||{};for(let [k,a] of list(alerts)){if(!seenAlerts.has(k)){seenAlerts.add(k);if(alertsReady&&clockReady&&a.at>serverNow()-alertTTL(a)&&!a.readAt&&!(a.type==='chat'&&screen==='chat'&&chatPeer===a.from)&&claimToast(k))toast(alertText[a.type]+' '+(a.from===uid?'':name(a.from)),a.type,k);}}alertsReady=true;refreshBell();if(screen==='chat')markChatRead();render();}
+function alertPatch(peer,type,refId,patch,key=''){let k=key||push(R('notifications/'+peer)).key;patch['notifications/'+peer+'/'+k]={from:uid,type,refId,at:serverTimestamp()};}
+async function markChatRead(){if(screen!=='chat'||!chatPeer||document.hidden)return;let p={};for(let [k,a] of liveAlerts())if(!a.readAt&&a.type==='chat'&&a.from===chatPeer)p[k+'/readAt']=serverTimestamp();if(Object.keys(p).length)await update(R('notifications/'+uid),p).catch(()=>{});}
+async function readAlert(k){let a=alerts[k];if(!a)return;if(!a.readAt)await set(R('notifications/'+uid+'/'+k+'/readAt'),serverTimestamp()).catch(()=>{});if(a.type==='chat'){if(a.at>serverNow()-CHAT_TTL)openChat(a.from);else notice='Message expired.';}else if(a.type==='achievement'){closeChat();screen='ranks';}else if(['invite','rematch','accept','turn','answered','result'].includes(a.type)){closeChat();if(sessions[a.refId]&&!expired(sessions[a.refId])){gameId=a.refId;screen='play';loadAnswers(gameId,sessions[gameId]);}else{screen='games';notice='Session is no longer available.';}}else{closeChat();screen='inbox';}}
+async function aggregate(){if(aggregateBusy||!uid||!connected||!clockReady)return;aggregateBusy=true;let self=uid;try{let rows=(await get(R('pendingStats/'+self))).val()||{},path=R('playerStats/'+self);for(let [id,row] of list(rows).sort((a,b)=>a[1].at-b[1].at||a[0].localeCompare(b[0]))){if(self!==uid)break;let tx=await runTransaction(path,old=>addReceipt(old,id,row,serverNow()),{applyLocally:false});if(!tx.committed)continue;await set(R('pendingStats/'+self+'/'+id),null);}if(self!==uid)return;let fresh=(await get(path)).val();if(fresh){await runTransaction(R('leaderboard/'+self),old=>!old||old.version<=fresh.version?publicSummary(fresh):undefined,{applyLocally:false});}}catch(e){console.warn('Statistics pending:',e.code||e.message)}finally{aggregateBusy=false;}}
+async function finalize(id,s,legacy=false){if(finalizing.has(id)||!connected||!clockReady||!uid||s.members?.[uid]!=='accepted'||s.statsQueued)return;let self=uid;finalizing.add(id);try{let rounds={};if(roundGames.includes(s.type))for(let r=0;r<s.total;r++)rounds[r]=(await get(R('answers/'+id+'/'+r))).val();let result=calculate(s,rounds);if(self!==uid)return;let at=serverTimestamp(),base='sessions/'+id+'/',patch={[base+'finishedAt']:at,[base+'result']:result,[base+'statsQueued']:true};if(!legacy)patch[base+'status']='finished';for(let u of accepted(s)){patch['pendingStats/'+u+'/'+id]=receipt(s,result,u,at);if(u!==uid&&!legacy)alertPatch(u,'result',id,patch,'result_'+id);}await update(R(),patch);aggregate();}catch(e){if(!legacy&&sessions[id]?.status!=='finished')throw e;console.warn('Legacy result retained:',e.code||e.message);}finally{finalizing.delete(id);}}
+async function finishGame(id,s){return finalize(id,s,false);}
+function maybeFinish(id,s){if(s?.status!=='active'||s.members?.[uid]!=='accepted'||!connected||!clockReady||!s.version)return;if(['ttt','connect'].includes(s.type)){let w=s.type==='ttt'?3:7;if(boardState(s.moves,accepted(s),w,w===3?3:6,w===3?3:4).done)finalize(id,s).catch(()=>{});}else if(roundGames.includes(s.type)&&s.round+1===s.total&&answerCache[id+':'+s.round]?.all)finalize(id,s).catch(()=>{});}
+function roundLabel(s,r,v){if(v<0)return 'Skipped';let q=questionAt(s,r);if(s.type==='rps')return ['✊ Rock','✋ Paper','✌️ Scissors'][v];if(s.type==='vote')return name(accepted(s)[v]);if(s.type==='trivia')return q?.[1]?.[v];if(s.type==='guess')return q?.[v+1];return q?.[v];}
+function resultView(id,s){let z=s.result;if(!z)return card('<h2>Session finished.</h2><p>Legacy result is being recovered. Incomplete older games are retained, not deleted.</p>');let p=accepted(s),w=Object.values(z.winners||{}),title=s.type==='choice'?'Same braincell?':s.type==='vote'?'The people have spoken.':s.type==='quest'?'Mission accomplished.':w.length===1?name(w[0])+' wins!':w.length===p.length?'A draw.':'Joint winners: '+w.map(name).join(', ');let rank=[...p].sort((a,b)=>s.type==='vote'?z.metrics[b]-z.metrics[a]:z.points[b]-z.points[a]),hero=`<div class="hero result-hero ${w.includes(uid)&&w.length===1?'victory':w.length===1?'defeat':'draw'}"><div class="eyebrow">Final results · ${esc(games[s.type].name)}</div><div class="result-icon">${w.length===1?'🏆':s.type==='choice'?'💬':s.type==='quest'?'🧭':'✨'}</div><h1>${esc(title)}</h1>${s.type==='choice'?`<p>${z.matches}/${z.played} matching rounds · ${z.played?Math.round(z.matches/z.played*100):0}% in sync</p>`:''}${rank.map(u=>`<div class="result-row"><span>${esc(face(u))} ${esc(name(u))}${w.includes(u)?' ★':''}</span><strong>${z.points[u]} pts</strong><small>${s.type==='rps'?z.metrics[u]+' round wins':s.type==='vote'?z.metrics[u]+' votes':s.type==='guess'||s.type==='trivia'?z.metrics[u]+' correct':s.type==='bingo'?z.metrics[u]+' lines':s.type==='quest'?z.metrics[u]+' missions':''}</small></div>`).join('')}</div>`;if(['ttt','connect'].includes(s.type)){let n=s.type==='ttt'?3:7,b=boardState(s.moves,p,n,n===3?3:6,n===3?3:4);hero+=card(`<p>${b.turn} moves · final board</p><div class="board" style="grid-template-columns:repeat(${n},1fr)">${b.b.map(v=>`<button disabled>${v?v===p[0]?'✕':'◯':'·'}</button>`).join('')}</div>`);}let rows=list(z.breakdown).map(([r,b])=>{let q=questionAt(s,+r);return card(`<b>Round ${Number(r)+1}</b>${q&&s.type!=='choice'?`<p>${esc(typeof q==='string'?q:q[0])}</p>`:''}<p>${p.map((u,i)=>esc(name(u))+': '+esc(roundLabel(s,+r,b.values[i])??'—')).join(' · ')}</p>${s.type==='trivia'?`<small>Correct: ${esc(q?.[1]?.[q?.[2]])}</small>`:''}<small>${Object.values(b.winners||{}).map(name).map(esc).join(', ')||'—'}</small>`)}).join('');return hero+(p.length===2?versus(p.find(u=>u!==uid),s.type):'')+rows+btn('Rematch','rematch',id,'full')+btn('Back to lobby','nav','games','secondary full');}
+function versus(peer,type){let c=(type?stats.rivals?.[peer]?.games?.[type]:stats.rivals?.[peer]?.total)||counters(),recent=Object.values(c.recent||{});return card(`<h3>All-time VS · ${esc(name(peer))}</h3><p><b>${c.wins||0}</b> wins · <b>${c.losses||0}</b> losses · <b>${c.draws||0}</b> draws</p><small>${c.games||0} shared sessions · streak ${c.streak||0} · best ${c.longest||0}</small>${c.wins+c.losses+c.draws?`<p>${Math.round(c.wins/(c.wins+c.losses+c.draws)*100)}% win rate</p>`:''}${c.rounds&&type==='choice'?`<p>${Math.round(c.matched/c.rounds*100)}% all-time match rate</p>`:''}${c.attempted?`<p>${Math.round(c.correct/c.attempted*100)}% accuracy</p>`:''}${recent.length?`<div class="recent">${recent.map(r=>`<span class="${esc(r.outcome)}">${({win:'W',loss:'L',draw:'D',played:'·'})[r.outcome]}</span>`).join('')}</div>`:''}`);}
+function expired(s){if(!s||!clockReady)return false;let now=serverNow();return s.status==='finished'&&s.statsQueued&&s.finishedAt&&s.finishedAt<=now-DAY||s.status==='pending'&&s.createdAt&&s.createdAt<=now-DAY||s.status==='active'&&(s.lastActivity||s.createdAt)&&((s.lastActivity||s.createdAt)<=now-7*DAY);}
+async function maintenance(){if(cleanupBusy||!uid||!connected||!clockReady)return;cleanupBusy=true;let self=uid;try{await aggregate();for(let [id,s] of list(sessions)){if(self!==uid)break;if(!s)continue;if(s.status==='finished'&&!s.statsQueued&&s.members?.[uid]==='accepted')await finalize(id,s,true);if(expired(s)&&(s.status!=='finished'||s.statsQueued)){let patch={['sessions/'+id]:null,['answers/'+id]:null,['ready/'+id]:null};for(let u of ids(s))patch['userSessions/'+u+'/'+id]=null;await update(R(),patch).catch(()=>{});}}for(let [k,a] of list(alerts))if(a.at<=serverNow()-alertTTL(a))await set(R('notifications/'+self+'/'+k),null).catch(()=>{});for(let [k,m] of list(inbox))if(m.at<=serverNow()-CHAT_TTL)await set(R('inbox/'+self+'/'+k),null).catch(()=>{});}catch(e){console.warn('Maintenance:',e.code||e.message)}finally{cleanupBusy=false;}}
+function currentCustom(){let collection=source==='community'?customCommunity:source==='session'?drafts:customMine;return list(collection).map(([id,q])=>({...q,id}));}
+async function selectQuestions(id,s,p){let pool=poolFor(s.type,s.mode||'mixed',Object.values(s.customCandidates||{}));let count=Math.min(s.requestedRounds||10,pool.length);if(!count)throw Error('No questions in this category.');let pick=choosePool(pool,count,id).picked;if(p.length===2&&s.mode!=='custom'){let path='questionUsage/'+[...p].sort().join('/')+'/'+s.type,tx=await runTransaction(R(path),old=>{let data=choosePool(pool,count,id,old||{});return {used:data.used,last:data.picked.map(q=>q.key),reservation:id};},{applyLocally:false});if(!tx.committed)throw Error('Question reservation failed.');let keys=Object.values(tx.snapshot.val().last||{});pick=keys.map(k=>pool.find(q=>q.key===k)).filter(Boolean);if(pick.length!==count)throw Error('Question reservation could not be verified.');}return selectionFields(pick);}
+function applyFields(obj,fields){for(let [k,v] of Object.entries(fields)){if(k.startsWith('customQuestions/')){obj.customQuestions??={};obj.customQuestions[k.split('/')[1]]=v;}else obj[k]=v;}return obj;}
+function questionSettings(){let ms=modesFor(chosenGame);if(!ms.length)return '';let n=mode==='custom'?currentCustom().filter(q=>q.type===chosenGame).length:poolFor(chosenGame,mode).length;return card(`<h3>Question setup</h3><div class="options">${ms.map(m=>btn((mode===m?'✓ ':'')+modeLabels[m],'questionMode',m)).join('')}</div>${mode==='custom'?`<p>Collection</p>${['personal','community','session'].map(v=>btn((source===v?'✓ ':'')+v,'questionSource',v)).join('')}${btn('Question Lab','nav','questions','full')}`:''}<p>${n} questions available${mode==='flirty'?' · Explicit consent required. Mixed excludes this mode.':''}</p><p>${chosenGame==='quest'?'Missions':'Rounds'}: ${roundCount}</p>${[5,10,15,20].map(n=>btn(String(n),'roundCount',n,roundCount===n?'':'secondary')).join('')}`);}
+function questionLab(){let options=['guess','choice','vote','trivia','quest'];return heading('Question lab','Ask something unnecessary.')+btn('Return to game setup','nav','invite','secondary full')+`<form id="question-form"><label>Game</label><select name="type" id="question-type">${options.map(k=>`<option value="${k}" ${k===questionType?'selected':''}>${esc(games[k].name)}</option>`).join('')}</select><label>Visibility</label><select name="visibility"><option value="session">This session only</option><option value="personal">Personal collection</option><option value="community">Community pool (visible to all members)</option></select><div id="question-fields">${questionFields(questionType)}</div><button class="full">Add question</button></form>`+['session','personal','community'].map(v=>`<h2>${v}</h2>`+list(v==='session'?drafts:v==='personal'?customMine:customCommunity).map(([id,q])=>card(`<b>${esc(games[q.type]?.name)}</b><p>${esc(customLabel(q))}</p>${v!=='community'||q.owner===uid?btn('Delete','deleteQuestion',v+':'+id):''}`)).join('')).join('');}
+function questionFields(type){return (type!=='choice'?'<label>Question / mission</label><textarea name="question" maxlength="180" required></textarea>':'')+(['guess','choice','trivia'].includes(type)?Array.from({length:type==='choice'?2:4},(_,i)=>`<label>Option ${i+1}</label><input name="o${i}" maxlength="100" required>`).join(''):'')+(type==='trivia'?'<label>Correct answer</label><select name="correct">'+[0,1,2,3].map(i=>`<option value="${i}">${i+1}</option>`).join('')+'</select>':'');}
+const CHAT_TTL=8*60*60*1000;
+let chatPeer='',chatMessages={},chatOff=null,chatError='',chatTimer=null,serverOffset=0,clockReady=false,cleaning=false;
+const serverNow=()=>Date.now()+serverOffset;
+const chatPath=(a,b)=>'chats/'+[a,b].sort().join('/');
+function closeChat(){if(chatOff)chatOff();chatOff=null;chatPeer='';chatMessages={};chatError='';}
+function stopChat(){closeChat();clearInterval(chatTimer);chatTimer=null;clockReady=false;serverOffset=0;}
+function openChat(peer){closeChat();chatPeer=peer;screen='chat';markChatRead();chatOff=onValue(R(chatPath(uid,peer)),snap=>{chatMessages=snap.val()||{};drawChat();},()=>{chatError='Chat tidak dapat diakses. Periksa Firebase Rules.';drawChat();});render();}
+function drawChat(){let pane=el.querySelector('#chat-log');if(!pane||screen!=='chat')return;let nearBottom=pane.scrollHeight-pane.scrollTop-pane.clientHeight<70;let rows=Object.entries(chatMessages).filter(([k,m])=>clockReady&&m.at>serverNow()-CHAT_TTL).sort((a,b)=>a[1].at-b[1].at||a[0].localeCompare(b[0]));pane.innerHTML=chatError?`<p class="error">${esc(chatError)}</p>`:rows.length?rows.map(([k,m])=>`<div class="chat-bubble ${m.from===uid?'mine':'theirs'}"><div>${esc(m.text)}</div><small>${new Date(m.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</small></div>`).join(''):'<p class="muted center">No recent messages. Say something unnecessary.</p>';if(nearBottom)pane.scrollTop=pane.scrollHeight;}
+async function cleanChats(){if(cleaning||!uid||!me||!connected||!clockReady)return;cleaning=true;let self=uid;try{for(let peer of Object.keys(people).filter(p=>p!==self)){if(uid!==self||!me)break;let path=chatPath(self,peer);let snap=await get(query(R(path),orderByChild('at'),endAt(serverNow()-CHAT_TTL)));let patch={};snap.forEach(m=>{patch[m.key]=null});if(Object.keys(patch).length&&uid===self)await update(R(path),patch);}}catch(e){console.warn('Chat cleanup:',e.code||e.message)}finally{cleaning=false;}}
+async function sendChat(form){let peer=chatPeer,self=uid,field=form.elements.message,text=field.value.trim();if(!text||text.length>500||!peer||!connected)return;let button=form.querySelector('button');button.disabled=true;try{let key=push(R(chatPath(self,peer))).key,patch={[chatPath(self,peer)+"/"+key]:{from:self,text,at:serverTimestamp()}};alertPatch(peer,"chat",key,patch);await update(R(),patch);if(field.value.trim()===text)field.value='';}catch(e){chatError='Pesan gagal dikirim. Coba lagi.';drawChat();}finally{button.disabled=false;}}
+const R = (p = '') => p === '' ? ref(db) : ref(db, p); const email=u=>`${u.toLowerCase()}@playground.invalid`;
+const name=u=>people[u]?.name|| (u===uid?me?.name:'Player')||'Player';
+const face=u=>people[u]?.avatar||'🐱';
+const watch=(p,fn)=>{let off=onValue(R(p),s=>fn(s.val()),e=>{console.warn(p,e.code)});unsubs.push(off);return off};
+const stop=()=>{stats={};statsReady=false;pendingStats={};leaderboard={};customMine={};customCommunity={};drafts={};alerts={};seenAlerts=new Set();alertsReady=false;finalizing.clear();prefs={...defaultPrefs};stopChat();unsubs.forEach(f=>f());unsubs=[];Object.values(sessionUnsubs).flat().forEach(f=>f());sessionUnsubs={};sessions={};answerCache={};index={};people={};presence={};inbox={};if(connectionRef){set(connectionRef,null).catch(()=>{});connectionRef=null}};
+function fail(e){error=e?.code==='PERMISSION_DENIED'||e?.code==='permission-denied'?'Akses ditolak. Periksa kode undangan, keanggotaan atau Firebase Rules.':e?.code?.startsWith('auth/')?'Login/registrasi gagal: '+e.code.replace('auth/',''):e?.message||String(e);render()}
+async function act(fn){if(busy)return;busy=true;error='';try{await fn()}catch(e){fail(e)}finally{busy=false;render()}}
+function portalView(){document.body.classList.add('locked');el.innerHTML=`<section class="portal fade"><div class="card center"><img src="assets/lock.svg" width="64" alt=""><div class="eyebrow">Restricted access</div><h1>Private access.</h1><p class="muted">${portal==='register'?'Invitation-only registration.':'Enter your credentials to continue.'}</p><form id="access" style="text-align:left">${portal==='register'?`<label>Invitation code</label><input name="invite" inputmode="numeric" pattern="[0-9]{12}" required maxlength="12" autocomplete="off"><label>Display name</label><input name="display" required maxlength="30"><label>Avatar</label><select name="avatar">${avatars.map(a=>`<option>${a}</option>`).join('')}</select>`:''}<label>Username</label><input name="username" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" autocapitalize="none" autocomplete="username"><label>Private code</label><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{8,16}" minlength="8" maxlength="16" required autocomplete="${portal==='register'?'new-password':'current-password'}"><p class="muted">8–16 digit angka. Gunakan angka acak.</p>${error?`<p class="error">${esc(error)}</p>`:''}<button class="full" ${busy?'disabled':''}>${portal==='register'?'Create account':'Continue'}</button></form>${btn(portal==='register'?'Back to login':'I have an invitation code','portal','','secondary full')}</div><p class="footer">Authorized visitors only.</p></section>`;}
+async function join(user){stop();uid=user.uid;let m=(await get(R('members/'+uid))).val();if(!m||m.active!==true){await signOut(auth);throw Error('Akun belum memiliki keanggotaan aktif. Hubungi pengelola.')}me=m;screen='home';watch('playerStats/'+uid,v=>{let old=stats,wasReady=statsReady;stats=v||{};statsReady=true;if(wasReady)for(let k of Object.keys(stats.achievements||{}))if(!old.achievements?.[k])set(R('notifications/'+uid+'/achievement_'+k),{from:uid,type:'achievement',refId:k,at:serverTimestamp()}).catch(e=>console.warn('Achievement notification:',e.code||e.message));render()});watch('pendingStats/'+uid,v=>{pendingStats=v||{};aggregate()});watch('leaderboard',v=>{leaderboard=v||{};render()});watch('customQuestions/personal/'+uid,v=>{customMine=v||{};render()});watch('customQuestions/community',v=>{customCommunity=v||{};render()});watch('notifications/'+uid,alertUpdate);watch('notificationPreferences/'+uid,v=>{prefs={...defaultPrefs,...v};render()});watch('members/'+uid,v=>{if(!v?.active){signOut(auth);return}me=v;render()});watch('profiles',v=>{people=v||{};render();cleanChats()});watch('.info/serverTimeOffset',v=>{serverOffset=Number(v)||0;clockReady=true;drawChat();cleanChats();maintenance()});chatTimer=setInterval(()=>{drawChat();cleanChats();maintenance()},30000);watch('presence',v=>{presence=v||{};render()});watch('userSessions/'+uid,v=>{index=v||{};syncSessions();render()});watch('inbox/'+uid,v=>{inbox=v||{};render()});watch('.info/connected',v=>{connected=!!v;if(v){cleanChats();maintenance();connectionRef=push(R('presence/'+uid));onDisconnect(connectionRef).remove().then(()=>set(connectionRef,true)).catch(console.warn)}render()});render()}
+function syncSessions(){for(let id of Object.keys(sessionUnsubs))if(!index[id]){sessionUnsubs[id].forEach(f=>f());delete sessionUnsubs[id];delete sessions[id]}for(let id of Object.keys(index))if(!sessionUnsubs[id]){sessionUnsubs[id]=[onValue(R('sessions/'+id),s=>{sessions[id]=s.val();if(s.val()?.status==='finished'&&!s.val().statsQueued)finalize(id,s.val(),true);if(s.val()&&gameId===id&&screen==='play')loadAnswers(id,s.val());maybeFinish(id,s.val());render()},()=>{})]}}
+function loadAnswers(id,s){if(!s||expired(s)||s.status!=='active'||s.members?.[uid]!=='accepted'||!['guess','choice','rps','vote','trivia'].includes(s.type))return;let key=id+':'+(s.round||0);if(answerCache[key]?.watching)return;answerCache[key]={watching:true,mine:null,all:null,ready:{}};let a=answerCache[key];let p=`answers/${id}/${s.round||0}`;sessionUnsubs[id]?.push(onValue(R(`${p}/${uid}`),snap=>{a.mine=snap.val();render()},()=>{}));sessionUnsubs[id]?.push(onValue(R(`ready/${id}/${s.round||0}`),snap=>{a.ready=snap.val()||{};if(accepted(sessions[id]||s).every(u=>a.ready[u])&&!a.revealing){a.revealing=true;get(R(p)).then(x=>{a.all=x.val();render();maybeFinish(id,sessions[id])}).catch(()=>{a.revealing=false})}render()},()=>{}));}
+function sessionCard(id,s){if(!s||expired(s))return '';let state=s.members?.[uid];if(state==='declined')return '';return card(`<div class="row"><div class="avatar">${games[s.type]?.icon||'🎮'}</div><div class="grow"><b>${esc(games[s.type]?.name)}</b><div class="muted">${ids(s).filter(x=>x!==uid).map(name).map(esc).join(', ')||'Solo'} · ${esc(s.status)}${s.mode?` · ${esc(modeLabels[s.mode]||s.mode)}`:''}</div></div></div>${state==='invited'?(s.mode==='flirty'?'<p class="muted">Personal questions: accept only if comfortable. You can skip any question.</p>':'')+btn('Accept','accept',id,'full')+btn('Decline','decline',id,'secondary full'):btn('Open session','open',id,'secondary full')}`)}
+function render(){if(!me||!uid){portalView();return}document.body.classList.remove('locked');let html=`<header><div><strong>on duty, off topic.</strong><div class="muted">${connected?'Connected':'Reconnecting…'}</div></div>${btn('🔔 '+unread(),'nav','notifications')}${btn(face(uid)+' Profile','nav','profile')}</header>`;if(notice)html+=`<div class="notice">${esc(notice)}</div>`;if(error)html+=`<p class="error">${esc(error)}</p>`;
+if(screen==='home'){html+=`<div class="hero">${heading('Questionable productivity club',`Who's gabut today?`,`Welcome, ${name(uid)}.`)}<div class="row between"><span>Responsibility: active.</span><span style="font-size:40px">🐱</span></div></div><h2>The usual suspects.</h2><div class="grid">${list(people).map(([u,p])=>card(`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}${u===uid?' (you)':''}</b><div class="muted">${presence[u]?'● ':'○ '}${esc(p.status||statuses[0])}</div></div></div>`)).join('')}</div><h2>Your games.</h2>${Object.entries(sessions).map(([id,s])=>sessionCard(id,s)).join('')||'<p class="muted">No unnecessary activities yet.</p>'}${btn('＋ Start a game','nav','games','full')}`;}
+if(screen==='games'){html+=heading('Choose your distraction','Pick a game.');html+=`<div class="grid">${list(games).map(([k,g])=>`<button class="tile" data-action="choose" data-arg="${k}"><span>${g.icon}</span>${g.name}<div class="muted">${g.min}–${g.max} players</div></button>`).join('')}</div><h2 style="margin-top:24px">My sessions</h2>${list(sessions).map(([id,s])=>sessionCard(id,s)).join('')}`;}
+if(screen==='invite'){let g=games[chosenGame];html+=heading(g.name,'Choose your accomplices.',`${selected.length+1}/${g.max} players`)+card(`<p>${esc(instructions[chosenGame])}</p>`)+questionSettings()+list(people).filter(([u])=>u!==uid).map(([u,p])=>card(`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow">${esc(p.name)}</div>${btn(selected.includes(u)?'✓':'Invite','select',u)}</div>`)).join('')+btn('Create session','create','','full')+btn('Back','nav','games','secondary full');}
+if(screen==='questions')html+=questionLab();
+if(screen==='play'){let s=sessions[gameId];html+=btn('← Games','nav','games');html+=s&&!expired(s)?playView(gameId,s):'<p>Session unavailable or expired.</p>';if(s&&accepted(s).length===2&&accepted(s).includes(uid))html+=btn('Private chat','chat',accepted(s).find(u=>u!==uid),'secondary full');}
+if(screen==='chat'){html+=btn('← People','nav','people')+heading('Private conversation',name(chatPeer),'Messages expire after 8 hours.')+`<div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Message</label><input id="chat-input" name="message" maxlength="500" placeholder="Say something…" autocomplete="off" required><button>Send</button></form><p class="muted">Expired messages are hidden; cleanup runs while a participant is online.</p>`;}
+if(screen==='people'){html+=heading('The usual suspects','People.');html+=list(people).filter(([u])=>u!==uid).map(([u,p])=>card(`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}</b><div class="muted">${esc(p.status)}</div></div></div><div class="people-actions">${btn('Chat'+(unreadPeer(u)?' ('+unreadPeer(u)+')':''),'chat',u)}${btn('Nudge','nudge',u)}${btn('VS','versus',u)}</div>`)).join('');}
+if(screen==='nudge'){html+=heading('No particular reason','Send a distraction.',name(gameId));html+=nudges.map((n,i)=>btn(n,'sendNudge',i,'secondary full')).join('')+`<form id="note"><label>Private note</label><textarea name="message" maxlength="240" required></textarea><button class="full">Send note</button></form>`;}
+if(screen==='inbox'){html+=heading('Incoming distractions','Inbox.');html+=list(sessions).filter(([id,s])=>s?.members?.[uid]==='invited').map(([id,s])=>sessionCard(id,s)).join('');html+=list(inbox).filter(([id,m])=>!clockReady||m.at>serverNow()-CHAT_TTL).reverse().map(([id,m])=>card(`<b>${esc(name(m.from))}</b><p>${esc(m.text)}</p><small>${m.at?new Date(m.at).toLocaleString('id-ID'):''}</small>${btn('Dismiss','dismiss',id,'secondary full')}`)).join('')||'<p class="muted">No messages.</p>';}
+if(screen==='ranks'){let t=stats.totals||counters();html+=heading('Permanent statistics','Gabut report.')+card(`<h1>${t.points} pts</h1><p>${t.games} games · ${t.wins} wins · ${t.losses} losses · ${t.draws} draws</p><p>${t.streak} win streak · best ${t.longest}</p>${Object.keys(pendingStats).length?'<small>New results are being synchronized.</small>':''}`)+`<h2>Daily leaderboard · WIB</h2>`+rankView(true)+`<h2>Lifetime leaderboard</h2>`+rankView(false)+`<h2>Achievements</h2><div class="grid">${list(achievementLabels).map(([k,v])=>card(`<b>${stats.achievements?.[k]?'🏅':'🔒'} ${esc(v)}</b>`)).join('')}</div><h2>By game</h2>`+list(games).map(([k,g])=>{let a=stats.games?.[k]||counters();return card(`<b>${esc(g.name)}</b><p>${a.games} games · ${a.points} pts</p><small>${a.wins} W / ${a.losses} L / ${a.draws} D${a.attempted?' · '+Math.round(a.correct/a.attempted*100)+'% correct':''}</small>`)}).join('');}
+if(screen==='versus')html+=heading('Private rivalry','VS statistics')+versus(peerForStats)+list(games).map(([k,g])=>`<h3>${esc(g.name)}</h3>`+versus(peerForStats,k)).join('');
+if(screen==='notifications')html+=heading('Unnecessary interruptions','Notifications.')+btn('Mark all read','readAll')+liveAlerts().reverse().map(([k,a])=>card(`<b>${esc(name(a.from))} · ${esc(alertText[a.type]||a.type)}</b><p>${a.readAt?'Read':'New'} · ${new Date(a.at).toLocaleString('id-ID')}</p>${btn('Open','readAlert',k)}`)).join('');
+if(screen==='profile'){html+=heading('Your unofficial identity','Profile.');html+=`<form id="profile"><label>Display name</label><input name="name" maxlength="30" required value="${esc(people[uid]?.name||me.name)}"><label>Avatar</label><select name="avatar">${avatars.map(a=>`<option ${face(uid)===a?'selected':''}>${a}</option>`).join('')}</select><label>Status</label><select name="status">${statuses.map(s=>`<option ${people[uid]?.status===s?'selected':''}>${esc(s)}</option>`).join('')}</select><button class="full">Save profile</button></form><h2>Notifications</h2>${list(defaultPrefs).map(([k,v])=>btn(k+': '+(prefs[k]?'On':'Off'),'togglePref',k,'secondary full')).join('')}${btn('Question Lab','nav','questions','secondary full')}${btn('Logout','logout','','secondary full')}`;}
+html+=`<nav>${[['home','⌂','Home'],['games','♟','Games'],['people','♧','People'],['inbox','✉','Inbox'],['ranks','★','Report']].map(([k,i,n])=>`<button class="${screen===k?'active':''}" data-action="nav" data-arg="${k}"><span>${i}</span>${n}</button>`).join('')}</nav><p class="footer">Professionally responsible. Occasionally unserious.</p>`;if(screen==='chat'&&el.querySelector('#chat-form')){refreshBell();drawChat();return;}if(document.activeElement?.matches('input,textarea,select')&&el.contains(document.activeElement)&&!el.querySelector('#access'))return;el.innerHTML=html;if(screen==='chat'){drawChat();let pane=el.querySelector('#chat-log');if(pane)pane.scrollTop=pane.scrollHeight;}}
+function playView(id,s){let g=games[s.type],p=accepted(s),r=s.round||0,host=s.host===uid;let h=`<div class="hero">${heading('Private session',g.name,ids(s).map(name).join(' · '))}</div><details class="card"><summary>How to play</summary><p>${esc(instructions[s.type])}</p></details>`;if(s.members[uid]!=='accepted')return h+sessionCard(id,s);if(s.status==='pending'){h+=ids(s).map(u=>card(`${esc(name(u))} · ${esc(s.members[u])}`)).join('');if(host&&p.length>=g.min)h+=btn('Start with accepted players','start',id,'full');return h+'<p class="muted">Waiting for invitations.</p>'}if(s.status==='finished')return h+resultView(id,s);if(s.type==='ttt'||s.type==='connect'){let w=s.type==='ttt'?3:7,hh=s.type==='ttt'?3:6,b=boardState(s.moves,p,w,hh,w===3?3:4);h+=`<p>${b.done?b.winner?esc(name(b.winner))+' wins!':'A draw.':esc(name(p[b.turn%2]))+"'s turn"}</p><div class="board ${w===7?'connect':''}" style="grid-template-columns:repeat(${w},1fr)">${b.b.map((v,i)=>`<button data-action="move" data-arg="${w===7?i%7:i}" ${b.done||p[b.turn%2]!==uid||(w===3&&v)||(w===7&&b.b[i%7])?'disabled':''}>${v?v===p[0]?'✕':'◯':'·'}</button>`).join('')}</div>`;if(b.done&&(host||s.version))h+=btn('Finish game','finish',id,'full');return h;}
+if(s.type==='bingo'){let marks=s.marks?.[uid]||{},order=shuffled(id+uid,24),labels=bingo.filter((_,i)=>i!==12);h+=`<p>${bingoLines(marks)} lines · Mark only what happened.</p><div class="board bingo" style="grid-template-columns:repeat(5,1fr)">${Array.from({length:25},(_,i)=>`<button class="${i===12||marks[i]?'marked':''}" data-action="mark" data-arg="${i}" ${i===12?'disabled':''}>${esc(i===12?'FREE':labels[order[i>12?i-1:i]])}</button>`).join('')}</div>`+p.map(u=>card(`${esc(name(u))} · ${bingoLines(s.marks?.[u])} lines`)).join('');return h+(host?btn('Finish game','finish',id,'secondary full'):'');}
+if(s.type==='quest'){return h+taskList(s).map((q,i)=>card(`<p>${esc(q)}</p>${btn(s.tasks?.[uid]?.[i]?'✓ Done':'Complete','task',i,'secondary full')}`)).join('')+(host?btn('Finish session','finish',id,'full'):'');}
+let a=answerCache[id+':'+r]||{},q,opts;if(s.type==='guess'){let x=questionAt(s,r);q=x[0];opts=x.slice(1);h+=`<p class="muted">${uid===p[r%2]?'Answer for yourself':'Guess '+esc(name(p[r%2]))+"’s answer"}</p>`}else if(s.type==='choice'){q='This or that?';opts=questionAt(s,r)}else if(s.type==='rps'){q='Choose your weapon (of comedy).';opts=['✊ Rock','✋ Paper','✌️ Scissors']}else if(s.type==='vote'){q=questionAt(s,r);opts=p.map(name)}else{let x=questionAt(s,r);q=x[0];opts=x[1]}
+h+=`<div class="eyebrow">Round ${r+1} / ${s.total}</div><h2>${esc(q)}</h2>`;if(a.all){h+=p.map(u=>card(`<b>${esc(name(u))}</b><p>${esc(opts[a.all[u]?.value]??'Skipped')}</p>`)).join('');if(s.type==='trivia')h+=card('Correct: '+esc(opts[questionAt(s,r)[2]]));if(s.type==='guess'||s.type==='choice')h+=card(p.every(u=>a.all[u]?.value>=0)&&new Set(p.map(u=>a.all[u]?.value)).size===1?'Suspiciously in sync.':'Interesting plot twist.');if(s.type==='rps'){let d=(a.all[p[0]].value-a.all[p[1]].value+3)%3;h+=card(d===0?'Draw':esc(name(p[d===1?0:1]))+' wins!')}if(host||(s.version&&r+1>=s.total))h+=btn(r+1>=s.total?'View final results':'Next round','next',id,'full');else h+='<p class="muted">Waiting for host.</p>';}else if(a.mine!==null&&a.mine!==undefined){h+=card('<h2>Answer locked.</h2><p>Waiting for the other humans.</p>')}else{h+=`<div class="options">${opts.map((o,i)=>btn(o,'answer',i)).join('')}${s.type==='rps'?'':btn('Skip question','answer',-1)}</div>`}h+=`<p class="muted">${Object.keys(a.ready||{}).length}/${p.length} answered. No timer.</p>`;return h;}
+function rankView(daily){let day=wibDay(serverNow());return list(leaderboard).sort((a,b)=>(daily?(b[1].days?.[day]||0)-(a[1].days?.[day]||0):b[1].points-a[1].points)).map(([u,v],i)=>card(`<div class="row between"><span>${i+1}. ${esc(face(u))} ${esc(name(u))}</span><b>${daily?v.days?.[day]||0:v.points} pts</b></div>`)).join('')||'<p class="muted">No results yet.</p>';}
+el.addEventListener('submit',e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));if(e.target.id==='chat-form'){sendChat(e.target);return;}if(e.target.id==='access'){act(async()=>{if(portal==='login'){await signInWithEmailAndPassword(auth,email(f.username),f.pin);return}registering=true;let user;try{let c=await createUserWithEmailAndPassword(auth,email(f.username),f.pin);user=c.user;let claim={uid:user.uid,active:true,name:f.display.trim(),username:f.username.toLowerCase(),avatar:f.avatar,invite:f.invite};await update(R(''),{['inviteCodes/'+f.invite+'/claimedBy']:user.uid,['members/'+user.uid]:claim,['profiles/'+user.uid]:{name:claim.name,avatar:claim.avatar,status:statuses[0]}});registering=false;await join(user)}catch(e){if(user){let m=await get(R('members/'+user.uid)).catch(()=>null);if(!m?.exists())await deleteUser(user).catch(()=>{});await signOut(auth).catch(()=>{})}registering=false;throw e}})}else if(e.target.id==='profile'){act(async()=>{await set(R('profiles/'+uid),{name:f.name.trim(),avatar:f.avatar,status:f.status});notice='Profile updated.'})}else if(e.target.id==='note'){act(()=>send(f.message,'note'))}else if(e.target.id==='question-form'){act(async()=>{let d=customData(f.type,f.question,[f.o0,f.o1,f.o2,f.o3].slice(0,f.type==='choice'?2:4),f.correct),q={type:f.type,data:d,owner:uid};let id=push(R('customQuestions/community')).key;if(f.visibility==='session')drafts[id]=q;else await set(R(f.visibility==='personal'?'customQuestions/personal/'+uid+'/'+id:'customQuestions/community/'+id),q);notice='Question added.';e.target.reset();if(f.visibility!=='session')runTransaction(R('playerStats/'+uid),old=>awardAuthor(old,serverNow()),{applyLocally:false}).then(()=>aggregate()).catch(e=>console.warn('Author achievement:',e.code||e.message));})}});
+el.addEventListener('change',e=>{if(e.target.id==='question-type'){questionType=e.target.value;el.querySelector('#question-fields').innerHTML=questionFields(questionType);}});
+async function send(text,type='nudge'){let key=push(R('inbox/'+gameId)).key,patch={['inbox/'+gameId+'/'+key]:{from:uid,text:text.trim().slice(0,240),at:serverTimestamp(),type}};if(type==='nudge')patch['nudgeCooldown/'+uid+'/'+gameId]=serverTimestamp();alertPatch(gameId,type,key,patch);await update(R(),patch);notice='Message sent.';screen='people'}
+el.addEventListener('click',e=>{let b=e.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,x=b.dataset.arg;error='';notice='';if(a==='portal'){portal=portal==='login'?'register':'login';render();return}if(!me)return;if(a==='chat'){openChat(x);return}if(a==='versus'){peerForStats=x;screen='versus';render();return}if(a==='rematch'){let old=sessions[x];chosenGame=old.type;selected=accepted(old).filter(u=>u!==uid);mode=old.mode==='custom'?'mixed':old.mode||'mixed';roundCount=old.total||10;rematchOf=x;screen='invite';render();return}if(a==='nav'){if(screen==='chat'){closeChat();el.innerHTML='';}screen=x;render();return}if(a==='choose'){chosenGame=x;selected=[];mode='mixed';roundCount=10;rematchOf='';screen='invite';render();return}if(a==='questionMode'){mode=x;render();return}if(a==='questionSource'){source=x;render();return}if(a==='roundCount'){roundCount=Number(x);render();return}if(a==='select'){selected=selected.includes(x)?selected.filter(u=>u!==x):selected.length<games[chosenGame].max-1?[...selected,x]:selected;render();return}if(a==='open'){gameId=x;screen='play';loadAnswers(x,sessions[x]);render();return}if(a==='nudge'){gameId=x;screen='nudge';render();return}act(async()=>{let s=sessions[gameId];if(a==='deleteQuestion'){let [v,id]=x.split(':');if(v==='session')delete drafts[id];else await set(R(v==='personal'?'customQuestions/personal/'+uid+'/'+id:'customQuestions/community/'+id),null);return}if(a==='readAlert'){await readAlert(x);return}if(a==='readAll'){let patch={};for(let [k,v] of liveAlerts())if(!v.readAt)patch[k+'/readAt']=serverTimestamp();await update(R('notifications/'+uid),patch);return}if(a==='togglePref'){await set(R('notificationPreferences/'+uid),{...prefs,[x]:!prefs[x]});return}if(a==='logout'){await signOut(auth);return}if(a==='create'){let g=games[chosenGame];if(selected.length+1<g.min)throw Error('Pilih lebih banyak pemain.');let id=push(R('sessions')).key,members={[uid]:'accepted'};selected.forEach(u=>members[u]='invited');let obj={version:2,host:uid,type:chosenGame,status:selected.length?'pending':'active',members,round:0,playerCount:1,roster:{0:uid},total:chosenGame==='rps'?5:roundCount,createdAt:serverTimestamp(),lastActivity:serverTimestamp()};if(banks[chosenGame]){obj.mode=mode;obj.requestedRounds=roundCount;if(mode==='custom'){obj.customCandidates=currentCustom().filter(q=>q.type===chosenGame).slice(0,100);if(!obj.customCandidates.length)throw Error('Add at least one custom question first.');}if(!poolFor(chosenGame,mode,obj.customCandidates||[]).length)throw Error('No questions in this category.');if(!selected.length)applyFields(obj,await selectQuestions(id,obj,[uid]));}if(rematchOf)obj.rematchOf=rematchOf;let patch={['sessions/'+id]:obj};Object.keys(members).forEach(u=>{patch[`userSessions/${u}/${id}`]=true;if(u!==uid)alertPatch(u,rematchOf?'rematch':'invite',id,patch)});await update(R(),patch);if(source==='session')drafts={};gameId=id;screen='play';return}
+if(a==='accept'||a==='decline'){let z=sessions[x];if(!z)throw Error('Invitation unavailable.');let patch={[`sessions/${x}/members/${uid}`]:a==='accept'?'accepted':'declined',[`sessions/${x}/lastActivity`]:serverTimestamp()};if(a==='accept')alertPatch(z.host,'accept',x,patch,'accept_'+x+'_'+uid);if(a==='decline')patch[`userSessions/${uid}/${x}`]=null;await update(R(),patch);return}
+if(a==='start'){let z=sessions[x],p=accepted(z);let fields={status:'active',playerCount:p.length,roster:Object.fromEntries(p.map((u,i)=>[i,u])),lastActivity:serverTimestamp()};if(z.version&&banks[z.type])Object.assign(fields,await selectQuestions(x,z,p));let patch=Object.fromEntries(Object.entries(fields).map(([k,v])=>[`sessions/${x}/${k}`,v]));for(let u of ids(z))if(z.members[u]==='invited'){patch[`sessions/${x}/members/${u}`]='declined';patch[`userSessions/${u}/${x}`]=null;}for(let u of p)if(u!==uid)alertPatch(u,'turn',x,patch,'start_'+x);await update(R(),patch);return}
+if(a==='finish'){await finishGame(x,sessions[x]);return}if(a==='next'){if(s.round+1>=s.total)await finishGame(x,s);else{let patch={[`sessions/${x}/round`]:s.round+1,[`sessions/${x}/lastActivity`]:serverTimestamp()};for(let u of accepted(s))if(u!==uid)alertPatch(u,'turn',x,patch,'round_'+x+'_'+(s.round+1));await update(R(),patch);}return}
+if(a==='move'){let w=s.type==='ttt'?3:7,p=accepted(s),b=boardState(s.moves,p,w,w===3?3:6,w===3?3:4);if(b.done||p[b.turn%2]!==uid)throw Error('Not your turn.');let pos=Number(x);if(!Number.isInteger(pos)||pos<0||(w===3?(pos>8||b.b[pos]):(pos>6||b.b[pos])))throw Error('Invalid move.');let patch={[`sessions/${gameId}/moves/${b.turn}`]:{uid,pos},[`sessions/${gameId}/lastActivity`]:serverTimestamp()};let next=boardState({...s.moves,[b.turn]:{uid,pos}},p,w,w===3?3:6,w===3?3:4);if(!next.done)alertPatch(p[(b.turn+1)%2],'turn',gameId,patch,'move_'+gameId+'_'+b.turn);await update(R(),patch);if(next.done)maybeFinish(gameId,sessions[gameId]);return}
+if(a==='mark'||a==='task'){let path=`sessions/${gameId}/${a==='mark'?'marks':'tasks'}/${uid}/${x}`;await update(R(),{[path]:a==='task'?true:!s.marks?.[uid]?.[x],[`sessions/${gameId}/lastActivity`]:serverTimestamp()});return}
+if(a==='answer'){let r=s.round||0,p=accepted(s),patch={[`answers/${gameId}/${r}/${uid}`]:{value:Number(x)},[`ready/${gameId}/${r}/${uid}`]:true,[`sessions/${gameId}/lastActivity`]:serverTimestamp()};let targets=p.length===2?p.filter(u=>u!==uid):s.host!==uid?[s.host]:[];for(let u of targets)alertPatch(u,'answered',gameId,patch,'answer_'+gameId+'_'+r+'_'+uid);await update(R(),patch);return}if(a==='sendNudge'){await send(nudges[Number(x)]);return}if(a==='dismiss'){await set(R(`inbox/${uid}/${x}`),null);return}})});
+if(firebaseConfig.apiKey.startsWith('PASTE')){el.innerHTML='<section class="portal"><h1>Configuration required.</h1><p>Isi assets/config.js dengan konfigurasi Firebase Web App. Lihat README.md.</p></section>'}else{try{let app=initializeApp(firebaseConfig);auth=getAuth(app);db=getDatabase(app);onAuthStateChanged(auth,async u=>{if(registering)return;if(!u){stop();uid='';me=null;portal='login';render();return}try{await join(u)}catch(e){fail(e)}})}catch(e){fail(e)}}
 
-const email = u => `${u.toLowerCase()}@playground.invalid`;
-const name = u => people[u]?.name || (u === uid ? me?.name : "Player") || "Player";
-const face = u => people[u]?.avatar || "🐱";
-const watch = (p, fn) => {
-	let off = onValue(
-		R(p),
-		s => fn(s.val()),
-		e => {
-			console.warn(p, e.code);
-		}
-	);
-	unsubs.push(off);
-	return off;
-};
-const stop = () => {
-	stopChat();
-	unsubs.forEach(f => f());
-	unsubs = [];
-	Object.values(sessionUnsubs)
-		.flat()
-		.forEach(f => f());
-	sessionUnsubs = {};
-	sessions = {};
-	answerCache = {};
-	index = {};
-	people = {};
-	presence = {};
-	inbox = {};
-	if (connectionRef) {
-		set(connectionRef, null).catch(() => {});
-		connectionRef = null;
-	}
-};
-function fail(e) {
-	error =
-		e?.code === "PERMISSION_DENIED" || e?.code === "permission-denied"
-			? "Akses ditolak. Periksa kode undangan, keanggotaan atau Firebase Rules."
-			: e?.code?.startsWith("auth/")
-				? "Login/registrasi gagal: " + e.code.replace("auth/", "")
-				: e?.message || String(e);
-	render();
-}
-async function act(fn) {
-	if (busy) return;
-	busy = true;
-	error = "";
-	try {
-		await fn();
-	} catch (e) {
-		fail(e);
-	} finally {
-		busy = false;
-		render();
-	}
-}
-function portalView() {
-	document.body.classList.add("locked");
-	el.innerHTML = `<section class="portal fade"><div class="card center"><img src="assets/lock.svg" width="64" alt=""><div class="eyebrow">Restricted access</div><h1>Private access.</h1><p class="muted">${portal === "register" ? "Invitation-only registration." : "Enter your credentials to continue."}</p><form id="access" style="text-align:left">${portal === "register" ? `<label>Invitation code</label><input name="invite" inputmode="numeric" pattern="[0-9]{12}" required maxlength="12" autocomplete="off"><label>Display name</label><input name="display" required maxlength="30"><label>Avatar</label><select name="avatar">${avatars.map(a => `<option>${a}</option>`).join("")}</select>` : ""}<label>Username</label><input name="username" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" autocapitalize="none" autocomplete="username"><label>Private code</label><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{8,16}" minlength="8" maxlength="16" required autocomplete="${portal === "register" ? "new-password" : "current-password"}"><p class="muted">8–16 digit angka. Gunakan angka acak.</p>${error ? `<p class="error">${esc(error)}</p>` : ""}<button class="full" ${busy ? "disabled" : ""}>${portal === "register" ? "Create account" : "Continue"}</button></form>${btn(portal === "register" ? "Back to login" : "I have an invitation code", "portal", "", "secondary full")}</div><p class="footer">Authorized visitors only.</p></section>`;
-}
-async function join(user) {
-	stop();
-	uid = user.uid;
-	let m = (await get(R("members/" + uid))).val();
-	if (!m || m.active !== true) {
-		await signOut(auth);
-		throw Error("Akun belum memiliki keanggotaan aktif. Hubungi pengelola.");
-	}
-	me = m;
-	screen = "home";
-	watch("members/" + uid, v => {
-		if (!v?.active) {
-			signOut(auth);
-			return;
-		}
-		me = v;
-		render();
-	});
-	watch("profiles", v => {
-		people = v || {};
-		render();
-		cleanChats();
-	});
-	watch(".info/serverTimeOffset", v => {
-		serverOffset = Number(v) || 0;
-		clockReady = true;
-		drawChat();
-		cleanChats();
-	});
-	chatTimer = setInterval(() => {
-		drawChat();
-		cleanChats();
-	}, 30000);
-	watch("presence", v => {
-		presence = v || {};
-		render();
-	});
-	watch("userSessions/" + uid, v => {
-		index = v || {};
-		syncSessions();
-		render();
-	});
-	watch("inbox/" + uid, v => {
-		inbox = v || {};
-		render();
-	});
-	watch(".info/connected", v => {
-		connected = !!v;
-		if (v) {
-			cleanChats();
-			connectionRef = push(R("presence/" + uid));
-			onDisconnect(connectionRef)
-				.remove()
-				.then(() => set(connectionRef, true))
-				.catch(console.warn);
-		}
-		render();
-	});
-	render();
-}
-function syncSessions() {
-	for (let id of Object.keys(sessionUnsubs))
-		if (!index[id]) {
-			sessionUnsubs[id].forEach(f => f());
-			delete sessionUnsubs[id];
-			delete sessions[id];
-		}
-	for (let id of Object.keys(index))
-		if (!sessionUnsubs[id]) {
-			sessionUnsubs[id] = [
-				onValue(
-					R("sessions/" + id),
-					s => {
-						sessions[id] = s.val();
-						if (s.val() && gameId === id && screen === "play") loadAnswers(id, s.val());
-						render();
-					},
-					() => {}
-				)
-			];
-		}
-}
-function loadAnswers(id, s) {
-	if (
-		!s ||
-		s.status !== "active" ||
-		s.members?.[uid] !== "accepted" ||
-		!["guess", "choice", "rps", "vote", "trivia"].includes(s.type)
-	)
-		return;
-	let key = id + ":" + (s.round || 0);
-	if (answerCache[key]?.watching) return;
-	answerCache[key] = { watching: true, mine: null, all: null, ready: {} };
-	let a = answerCache[key];
-	let p = `answers/${id}/${s.round || 0}`;
-	sessionUnsubs[id]?.push(
-		onValue(
-			R(`${p}/${uid}`),
-			snap => {
-				a.mine = snap.val();
-				render();
-			},
-			() => {}
-		)
-	);
-	sessionUnsubs[id]?.push(
-		onValue(
-			R(`ready/${id}/${s.round || 0}`),
-			snap => {
-				a.ready = snap.val() || {};
-				if (accepted(sessions[id] || s).every(u => a.ready[u]) && !a.revealing) {
-					a.revealing = true;
-					get(R(p))
-						.then(x => {
-							a.all = x.val();
-							render();
-						})
-						.catch(() => {
-							a.revealing = false;
-						});
-				}
-				render();
-			},
-			() => {}
-		)
-	);
-}
-function sessionCard(id, s) {
-	if (!s) return "";
-	let state = s.members?.[uid];
-	if (state === "declined") return "";
-	return card(
-		`<div class="row"><div class="avatar">${games[s.type]?.icon || "🎮"}</div><div class="grow"><b>${esc(games[s.type]?.name)}</b><div class="muted">${
-			ids(s)
-				.filter(x => x !== uid)
-				.map(name)
-				.map(esc)
-				.join(", ") || "Solo"
-		} · ${esc(s.status)}</div></div></div>${state === "invited" ? btn("Accept", "accept", id, "full") + btn("Decline", "decline", id, "secondary full") : btn("Open session", "open", id, "secondary full")}`
-	);
-}
-function render() {
-	if (!me || !uid) {
-		portalView();
-		return;
-	}
-	document.body.classList.remove("locked");
-	let html = `<header><div><strong>on duty, off topic.</strong><div class="muted">${connected ? "Connected" : "Reconnecting…"}</div></div>${btn(face(uid) + " Profile", "nav", "profile")}</header>`;
-	if (notice) html += `<div class="notice">${esc(notice)}</div>`;
-	if (error) html += `<p class="error">${esc(error)}</p>`;
-	if (screen === "home") {
-		html += `<div class="hero">${heading("Questionable productivity club", `Who's gabut today?`, `Welcome, ${name(uid)}.`)}<div class="row between"><span>Responsibility: active.</span><span style="font-size:40px">🐱</span></div></div><h2>The usual suspects.</h2><div class="grid">${list(
-			people
-		)
-			.map(([u, p]) =>
-				card(
-					`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}${u === uid ? " (you)" : ""}</b><div class="muted">${presence[u] ? "● " : "○ "}${esc(p.status || statuses[0])}</div></div></div>`
-				)
-			)
-			.join("")}</div><h2>Your games.</h2>${
-			Object.entries(sessions)
-				.map(([id, s]) => sessionCard(id, s))
-				.join("") || '<p class="muted">No unnecessary activities yet.</p>'
-		}${btn("＋ Start a game", "nav", "games", "full")}`;
-	}
-	if (screen === "games") {
-		html += heading("Choose your distraction", "Pick a game.");
-		html += `<div class="grid">${list(games)
-			.map(
-				([k, g]) =>
-					`<button class="tile" data-action="choose" data-arg="${k}"><span>${g.icon}</span>${g.name}<div class="muted">${g.min}–${g.max} players</div></button>`
-			)
-			.join("")}</div><h2 style="margin-top:24px">My sessions</h2>${list(sessions)
-			.map(([id, s]) => sessionCard(id, s))
-			.join("")}`;
-	}
-	if (screen === "invite") {
-		let g = games[chosenGame];
-		html +=
-			heading(g.name, "Choose your accomplices.", `${selected.length + 1}/${g.max} players`) +
-			list(people)
-				.filter(([u]) => u !== uid)
-				.map(([u, p]) =>
-					card(
-						`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow">${esc(p.name)}</div>${btn(selected.includes(u) ? "✓" : "Invite", "select", u)}</div>`
-					)
-				)
-				.join("") +
-			btn("Create session", "create", "", "full") +
-			btn("Back", "nav", "games", "secondary full");
-	}
-	if (screen === "play") {
-		let s = sessions[gameId];
-		html += btn("← Games", "nav", "games");
-		html += s ? playView(gameId, s) : "<p>Loading session…</p>";
-		if (s && accepted(s).length === 2 && accepted(s).includes(uid))
-			html += btn(
-				"Private chat",
-				"chat",
-				accepted(s).find(u => u !== uid),
-				"secondary full"
-			);
-	}
-	if (screen === "chat") {
-		html +=
-			btn("← People", "nav", "people") +
-			heading("Private conversation", name(chatPeer), "Messages expire after 8 hours.") +
-			`<div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Message</label><input id="chat-input" name="message" maxlength="500" placeholder="Say something…" autocomplete="off" required><button>Send</button></form><p class="muted">Expired messages are hidden; cleanup runs while a participant is online.</p>`;
-	}
-	if (screen === "people") {
-		html += heading("The usual suspects", "People.");
-		html += list(people)
-			.filter(([u]) => u !== uid)
-			.map(([u, p]) =>
-				card(
-					`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}</b><div class="muted">${esc(p.status)}</div></div>${btn("Chat", "chat", u)}${btn("Nudge", "nudge", u)}</div>`
-				)
-			)
-			.join("");
-	}
-	if (screen === "nudge") {
-		html += heading("No particular reason", "Send a distraction.", name(gameId));
-		html +=
-			nudges.map((n, i) => btn(n, "sendNudge", i, "secondary full")).join("") +
-			`<form id="note"><label>Private note</label><textarea name="message" maxlength="240" required></textarea><button class="full">Send note</button></form>`;
-	}
-	if (screen === "inbox") {
-		html += heading("Incoming distractions", "Inbox.");
-		html += list(sessions)
-			.filter(([id, s]) => s?.members?.[uid] === "invited")
-			.map(([id, s]) => sessionCard(id, s))
-			.join("");
-		html +=
-			list(inbox)
-				.reverse()
-				.map(([id, m]) =>
-					card(
-						`<b>${esc(name(m.from))}</b><p>${esc(m.text)}</p><small>${m.at ? new Date(m.at).toLocaleString("id-ID") : ""}</small>${btn("Dismiss", "dismiss", id, "secondary full")}`
-					)
-				)
-				.join("") || '<p class="muted">No messages.</p>';
-	}
-	if (screen === "ranks") {
-		html += heading(
-			"Your personal statistics",
-			"Gabut report.",
-			"Skor dihitung dari sesi yang dapat kamu akses, bukan ranking global."
-		);
-		let total = 0,
-			finished = 0;
-		for (let [id, s] of list(sessions)) {
-			if (!s || s.members?.[uid] !== "accepted") continue;
-			let pts = score(id, s);
-			total += pts;
-			if (s.status === "finished") finished++;
-			html += card(`<b>${esc(games[s.type]?.name)}</b><p>${pts} points · ${esc(s.status)}</p>`);
-		}
-		html += `<div class="hero"><h1>${total} pts</h1><p>${finished} completed sessions</p><h2>We survived.</h2><p>Jam 8 yaa</p></div>`;
-	}
-	if (screen === "profile") {
-		html += heading("Your unofficial identity", "Profile.");
-		html += `<form id="profile"><label>Display name</label><input name="name" maxlength="30" required value="${esc(people[uid]?.name || me.name)}"><label>Avatar</label><select name="avatar">${avatars.map(a => `<option ${face(uid) === a ? "selected" : ""}>${a}</option>`).join("")}</select><label>Status</label><select name="status">${statuses.map(s => `<option ${people[uid]?.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select><button class="full">Save profile</button></form>${btn("Logout", "logout", "", "secondary full")}`;
-	}
-	html += `<nav>${[
-		["home", "⌂", "Home"],
-		["games", "♟", "Games"],
-		["people", "♧", "People"],
-		["inbox", "✉", "Inbox"],
-		["ranks", "★", "Report"]
-	]
-		.map(
-			([k, i, n]) =>
-				`<button class="${screen === k ? "active" : ""}" data-action="nav" data-arg="${k}"><span>${i}</span>${n}</button>`
-		)
-		.join("")}</nav><p class="footer">Professionally responsible. Occasionally unserious.</p>`;
-	if (screen === "chat" && el.querySelector("#chat-form")) {
-		drawChat();
-		return;
-	}
-	if (
-		document.activeElement?.matches("input,textarea,select") &&
-		el.contains(document.activeElement) &&
-		!el.querySelector("#access")
-	)
-		return;
-	el.innerHTML = html;
-	if (screen === "chat") {
-		drawChat();
-		let pane = el.querySelector("#chat-log");
-		if (pane) pane.scrollTop = pane.scrollHeight;
-	}
-}
-function playView(id, s) {
-	let g = games[s.type],
-		p = accepted(s),
-		r = s.round || 0,
-		host = s.host === uid;
-	let h = `<div class="hero">${heading("Private session", g.name, ids(s).map(name).join(" · "))}</div>`;
-	if (s.members[uid] !== "accepted") return h + sessionCard(id, s);
-	if (s.status === "pending") {
-		h += ids(s)
-			.map(u => card(`${esc(name(u))} · ${esc(s.members[u])}`))
-			.join("");
-		if (host && p.length >= g.min) h += btn("Start with accepted players", "start", id, "full");
-		return h + '<p class="muted">Waiting for invitations.</p>';
-	}
-	if (s.status === "finished") return h + card("<h2>Session finished.</h2><p>Check your personal report.</p>");
-	if (s.type === "ttt" || s.type === "connect") {
-		let w = s.type === "ttt" ? 3 : 7,
-			hh = s.type === "ttt" ? 3 : 6,
-			b = boardState(s.moves, p, w, hh, w === 3 ? 3 : 4);
-		h += `<p>${b.done ? (b.winner ? esc(name(b.winner)) + " wins!" : "A draw.") : esc(name(p[b.turn % 2])) + "'s turn"}</p><div class="board ${w === 7 ? "connect" : ""}" style="grid-template-columns:repeat(${w},1fr)">${b.b.map((v, i) => `<button data-action="move" data-arg="${w === 7 ? i % 7 : i}" ${b.done || p[b.turn % 2] !== uid || (w === 3 && v) || (w === 7 && b.b[i % 7]) ? "disabled" : ""}>${v ? (v === p[0] ? "✕" : "◯") : "·"}</button>`).join("")}</div>`;
-		if (b.done && host) h += btn("Finish game", "finish", id, "full");
-		return h;
-	}
-	if (s.type === "bingo") {
-		let marks = s.marks?.[uid] || {},
-			order = shuffled(id + uid, 24),
-			labels = bingo.filter((_, i) => i !== 12);
-		h +=
-			`<p>${bingoLines(marks)} lines · Mark only what happened.</p><div class="board bingo" style="grid-template-columns:repeat(5,1fr)">${Array.from({ length: 25 }, (_, i) => `<button class="${i === 12 || marks[i] ? "marked" : ""}" data-action="mark" data-arg="${i}" ${i === 12 ? "disabled" : ""}>${esc(i === 12 ? "FREE" : labels[order[i > 12 ? i - 1 : i]])}</button>`).join("")}</div>` +
-			p.map(u => card(`${esc(name(u))} · ${bingoLines(s.marks?.[u])} lines`)).join("");
-		return h + (host ? btn("Finish game", "finish", id, "secondary full") : "");
-	}
-	if (s.type === "quest") {
-		return (
-			h +
-			quests
-				.map((q, i) =>
-					card(`<p>${esc(q)}</p>${btn(s.tasks?.[uid]?.[i] ? "✓ Done" : "Complete", "task", i, "secondary full")}`)
-				)
-				.join("") +
-			(host ? btn("Finish session", "finish", id, "full") : "")
-		);
-	}
-	let a = answerCache[id + ":" + r] || {},
-		q,
-		opts;
-	if (s.type === "guess") {
-		let x = guesses[r % guesses.length];
-		q = x[0];
-		opts = x.slice(1);
-		h += `<p class="muted">${uid === p[r % 2] ? "Answer for yourself" : "Guess " + esc(name(p[r % 2])) + "’s answer"}</p>`;
-	} else if (s.type === "choice") {
-		q = "This or that?";
-		opts = choices[r % choices.length];
-	} else if (s.type === "rps") {
-		q = "Choose your weapon (of comedy).";
-		opts = ["✊ Rock", "✋ Paper", "✌️ Scissors"];
-	} else if (s.type === "vote") {
-		q = polls[r % polls.length];
-		opts = p.map(name);
-	} else {
-		let x = trivia[r % trivia.length];
-		q = x[0];
-		opts = x[1];
-	}
-	h += `<div class="eyebrow">Round ${r + 1} / ${s.total}</div><h2>${esc(q)}</h2>`;
-	if (a.all) {
-		h += p.map(u => card(`<b>${esc(name(u))}</b><p>${esc(opts[a.all[u]?.value] ?? "Skipped")}</p>`)).join("");
-		if (s.type === "trivia") h += card("Correct: " + esc(opts[trivia[r % trivia.length][2]]));
-		if (s.type === "guess" || s.type === "choice")
-			h += card(
-				p.every(u => a.all[u]?.value >= 0) && new Set(p.map(u => a.all[u]?.value)).size === 1
-					? "Suspiciously in sync."
-					: "Interesting plot twist."
-			);
-		if (s.type === "rps") {
-			let d = (a.all[p[0]].value - a.all[p[1]].value + 3) % 3;
-			h += card(d === 0 ? "Draw" : esc(name(p[d === 1 ? 0 : 1])) + " wins!");
-		}
-		if (host) h += btn(r + 1 >= s.total ? "Finish session" : "Next round", "next", id, "full");
-		else h += '<p class="muted">Waiting for host.</p>';
-	} else if (a.mine !== null && a.mine !== undefined) {
-		h += card("<h2>Answer locked.</h2><p>Waiting for the other humans.</p>");
-	} else {
-		h += `<div class="options">${opts.map((o, i) => btn(o, "answer", i)).join("")}${s.type === "rps" ? "" : btn("Skip question", "answer", -1)}</div>`;
-	}
-	h += `<p class="muted">${Object.keys(a.ready || {}).length}/${p.length} answered. No timer.</p>`;
-	return h;
-}
-function score(id, s) {
-	if (s.type === "bingo") return bingoLines(s.marks?.[uid]) * 25;
-	if (s.type === "quest") return Object.values(s.tasks?.[uid] || {}).filter(Boolean).length * 10;
-	if (["ttt", "connect"].includes(s.type)) {
-		let w = s.type === "ttt" ? 3 : 7,
-			b = boardState(s.moves, accepted(s), w, w === 3 ? 3 : 6, w === 3 ? 3 : 4);
-		return b.done ? (b.winner === uid ? 15 : b.winner ? 0 : 5) : 0;
-	}
-	let total = 0,
-		p = accepted(s);
-	for (let r = 0; r <= s.round; r++) {
-		let key = id + ":" + r,
-			a = answerCache[key]?.all;
-		if (!a) {
-			if (!answerCache[key]?.scoreFetch) {
-				answerCache[key] ??= {};
-				answerCache[key].scoreFetch = true;
-				get(R(`answers/${id}/${r}`))
-					.then(v => {
-						answerCache[key].all = v.val();
-						render();
-					})
-					.catch(() => {});
-			}
-			continue;
-		}
-		let v = a[uid]?.value;
-		if (v == null || v < 0) continue;
-		if (s.type === "guess" && uid !== p[r % 2] && v === a[p[r % 2]]?.value) total += 10;
-		if (s.type === "choice" && p.every(u => a[u]?.value === v)) total += 5;
-		if (s.type === "trivia" && v === trivia[r % trivia.length][2]) total += 10;
-		if (s.type === "rps" && p.length === 2 && (v - a[p.find(u => u !== uid)]?.value + 3) % 3 === 1) total += 5;
-	}
-	return total;
-}
-el.addEventListener("submit", e => {
-	e.preventDefault();
-	let f = Object.fromEntries(new FormData(e.target));
-	if (e.target.id === "chat-form") {
-		sendChat(e.target);
-		return;
-	}
-	if (e.target.id === "access") {
-		act(async () => {
-			if (portal === "login") {
-				await signInWithEmailAndPassword(auth, email(f.username), f.pin);
-				return;
-			}
-			registering = true;
-			let user;
-			try {
-				let c = await createUserWithEmailAndPassword(auth, email(f.username), f.pin);
-				user = c.user;
-				let claim = {
-					uid: user.uid,
-					active: true,
-					name: f.display.trim(),
-					username: f.username.toLowerCase(),
-					avatar: f.avatar,
-					invite: f.invite
-				};
-				await update(R(""), {
-					["inviteCodes/" + f.invite + "/claimedBy"]: user.uid,
-					["members/" + user.uid]: claim,
-					["profiles/" + user.uid]: { name: claim.name, avatar: claim.avatar, status: statuses[0] }
-				});
-				registering = false;
-				await join(user);
-			} catch (e) {
-				if (user) {
-					let m = await get(R("members/" + user.uid)).catch(() => null);
-					if (!m?.exists()) await deleteUser(user).catch(() => {});
-					await signOut(auth).catch(() => {});
-				}
-				registering = false;
-				throw e;
-			}
-		});
-	} else if (e.target.id === "profile") {
-		act(async () => {
-			await set(R("profiles/" + uid), { name: f.name.trim(), avatar: f.avatar, status: f.status });
-			notice = "Profile updated.";
-		});
-	} else if (e.target.id === "note") {
-		act(() => send(f.message));
-	}
-});
-async function send(text) {
-	await set(push(R("inbox/" + gameId)), { from: uid, text: text.trim().slice(0, 240), at: serverTimestamp() });
-	notice = "Message sent.";
-	screen = "people";
-}
-el.addEventListener("click", e => {
-	let b = e.target.closest("[data-action]");
-	if (!b) return;
-	let a = b.dataset.action,
-		x = b.dataset.arg;
-	error = "";
-	notice = "";
-	if (a === "portal") {
-		portal = portal === "login" ? "register" : "login";
-		render();
-		return;
-	}
-	if (!me) return;
-	if (a === "chat") {
-		openChat(x);
-		return;
-	}
-	if (a === "nav") {
-		if (screen === "chat") {
-			closeChat();
-			el.innerHTML = "";
-		}
-		screen = x;
-		render();
-		return;
-	}
-	if (a === "choose") {
-		chosenGame = x;
-		selected = [];
-		screen = "invite";
-		render();
-		return;
-	}
-	if (a === "select") {
-		selected = selected.includes(x)
-			? selected.filter(u => u !== x)
-			: selected.length < games[chosenGame].max - 1
-				? [...selected, x]
-				: selected;
-		render();
-		return;
-	}
-	if (a === "open") {
-		gameId = x;
-		screen = "play";
-		loadAnswers(x, sessions[x]);
-		render();
-		return;
-	}
-	if (a === "nudge") {
-		gameId = x;
-		screen = "nudge";
-		render();
-		return;
-	}
-	act(async () => {
-		let s = sessions[gameId];
-		if (a === "logout") {
-			await signOut(auth);
-			return;
-		}
-		if (a === "create") {
-			let g = games[chosenGame];
-			if (selected.length + 1 < g.min) throw Error("Pilih lebih banyak pemain.");
-			let id = push(R("sessions")).key,
-				members = { [uid]: "accepted" };
-			selected.forEach(u => (members[u] = "invited"));
-			let obj = {
-				host: uid,
-				type: chosenGame,
-				status: selected.length ? "pending" : "active",
-				members,
-				round: 0,
-				playerCount: 1,
-				roster: { 0: uid },
-				total: chosenGame === "guess" || chosenGame === "vote" ? 8 : chosenGame === "rps" ? 5 : 10,
-				createdAt: serverTimestamp()
-			};
-			let patch = { ["sessions/" + id]: obj };
-			Object.keys(members).forEach(u => (patch[`userSessions/${u}/${id}`] = true));
-			await update(R(""), patch);
-			gameId = id;
-			screen = "play";
-			return;
-		}
-		if (a === "accept" || a === "decline") {
-			await set(R(`sessions/${x}/members/${uid}`), a === "accept" ? "accepted" : "declined");
-			return;
-		}
-		if (a === "start") {
-			let z = sessions[x];
-			let patch = {
-				status: "active",
-				playerCount: accepted(z).length,
-				roster: Object.fromEntries(accepted(z).map((u, i) => [i, u]))
-			};
-			for (let u of ids(z)) if (z.members[u] === "invited") patch["members/" + u] = "declined";
-			await update(R("sessions/" + x), patch);
-			return;
-		}
-		if (a === "finish") {
-			await set(R(`sessions/${x}/status`), "finished");
-			return;
-		}
-		if (a === "next") {
-			await update(R("sessions/" + x), s.round + 1 >= s.total ? { status: "finished" } : { round: s.round + 1 });
-			return;
-		}
-		if (a === "move") {
-			let w = s.type === "ttt" ? 3 : 7,
-				b = boardState(s.moves, accepted(s), w, w === 3 ? 3 : 6, w === 3 ? 3 : 4);
-			if (b.done || accepted(s)[b.turn % 2] !== uid) throw Error("Not your turn.");
-			await set(R(`sessions/${gameId}/moves/${b.turn}`), { uid, pos: Number(x) });
-			return;
-		}
-		if (a === "mark" || a === "task") {
-			let path = `sessions/${gameId}/${a === "mark" ? "marks" : "tasks"}/${uid}/${x}`;
-			await set(R(path), a === "task" ? true : !s.marks?.[uid]?.[x]);
-			return;
-		}
-		if (a === "answer") {
-			let r = s.round || 0;
-			await update(R(""), {
-				[`answers/${gameId}/${r}/${uid}`]: { value: Number(x) },
-				[`ready/${gameId}/${r}/${uid}`]: true
-			});
-			return;
-		}
-		if (a === "sendNudge") {
-			await send(nudges[Number(x)]);
-			return;
-		}
-		if (a === "dismiss") {
-			await set(R(`inbox/${uid}/${x}`), null);
-			return;
-		}
-	});
-});
-if (firebaseConfig.apiKey.startsWith("PASTE")) {
-	el.innerHTML =
-		'<section class="portal"><h1>Configuration required.</h1><p>Isi assets/config.js dengan konfigurasi Firebase Web App. Lihat README.md.</p></section>';
-} else {
-	try {
-		let app = initializeApp(firebaseConfig);
-		auth = getAuth(app);
-		db = getDatabase(app);
-		onAuthStateChanged(auth, async u => {
-			if (registering) return;
-			if (!u) {
-				stop();
-				uid = "";
-				me = null;
-				portal = "login";
-				render();
-				return;
-			}
-			try {
-				await join(u);
-			} catch (e) {
-				fail(e);
-			}
-		});
-	} catch (e) {
-		fail(e);
-	}
-}
-
-document.addEventListener("visibilitychange", () => {
-	if (!document.hidden) {
-		drawChat();
-		cleanChats();
-	}
-});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){drawChat();cleanChats();maintenance();markChatRead();}});

@@ -112,3 +112,42 @@ export const nudges = [
 	"Available for nonsense?",
 	"Jam 8 yaa"
 ];
+
+// V1.2 banks. V1.1 entries are kept at their original indices for migration.
+import { extra, categories } from "./question-bank.js";
+for (const [key, bank] of Object.entries({ guess: guesses, choice: choices, vote: polls, trivia, quest: quests }))
+	bank.push(...extra[key]);
+export { categories };
+export const banks = { guess: guesses, choice: choices, vote: polls, trivia, quest: quests };
+export const modeLabels = {
+	mixed: "Mixed (non-flirty)",
+	casual: "Casual & Fun",
+	personal: "Getting to Know You",
+	deep: "Beyond Small Talk",
+	office: "Actually Working",
+	absurd: "Absolute Nonsense",
+	flirty: "Suspiciously Personal (opt-in)",
+	entertainment: "Entertainment",
+	science: "Science",
+	geography: "Geography",
+	culture: "Culture",
+	technology: "Technology",
+	logic: "Logic & Numbers",
+	custom: "Custom Collection"
+};
+export const instructions = {
+	guess:
+		"Alternate roles. One player answers about themselves; the other guesses. Reveal together. Correct guess: +10. Skip is allowed.",
+	choice:
+		"Choose A or B. All participants must match on a non-skipped choice for +5 each. No winner: compare match rate.",
+	bingo:
+		"Mark only events you actually experienced. The center is free. Each horizontal, vertical or diagonal line gives +25. Host finishes.",
+	ttt: "Alternate X and O on a 3 × 3 board. Three in a line wins; full board with no line is a draw. +15 win, +5 draw.",
+	connect: "Alternate dropping a piece into one of seven columns. Four in a row wins; +15 win, +5 draw.",
+	rps: "Five rounds. Rock beats scissors, scissors beats paper, paper beats rock. +5 per round won. Most round wins wins the match.",
+	vote: "Vote for a player who fits the prompt. Results are revealed after everyone votes. No competition points. Skip is allowed.",
+	trivia:
+		"Choose one answer. Correct answers earn +10. Highest score wins; tied top scores share the result. No timer.",
+	quest:
+		"Complete optional missions honestly, only during free time. +10 per completed mission. Host finishes; no competitive winner."
+};

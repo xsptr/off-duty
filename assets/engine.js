@@ -1,6 +1,10 @@
 export const list = obj => Object.entries(obj || {});
 export const ids = s => Object.keys(s.members || {});
-export const accepted = s => ids(s).filter(u => s.members[u] === "accepted");
+export const accepted = s => {
+	const p = ids(s).filter(u => s.members[u] === "accepted");
+	const r = Object.values(s.roster || {});
+	return s.status !== "pending" && r.length === p.length && r.every(u => p.includes(u)) ? r : p;
+};
 export const completeLine = (b, w, h, n) => {
 	for (let y = 0; y < h; y++)
 		for (let x = 0; x < w; x++) {
