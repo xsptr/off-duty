@@ -5,7 +5,7 @@ export const games = {
 	ttt: { name: "Tic Tac Toe", min: 2, max: 2, icon: "✕", desc: "Petty competition." },
 	connect: { name: "Connect Four", min: 2, max: 2, icon: "🔴", desc: "Four in a row." },
 	rps: { name: "Rock Paper Scissors", min: 2, max: 2, icon: "✌️", desc: "A very serious dispute." },
-	vote: { name: "Most Likely To", min: 3, max: 10, icon: "🗳️", desc: "Unofficial survey." },
+	vote: { name: "Most Likely To", min: 2, max: 10, icon: "🗳️", desc: "Unofficial survey." },
 	trivia: { name: "Quick Trivia", min: 2, max: 10, icon: "💡", desc: "Brain activity optional." },
 	quest: { name: "Side Quest", min: 1, max: 10, icon: "🧭", desc: "Absolutely unnecessary." }
 };
