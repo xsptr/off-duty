@@ -515,7 +515,8 @@ let chatPeer = "",
 	chatTimer = null,
 	serverOffset = 0,
 	clockReady = false,
-	cleaning = false;
+	cleaning = false,
+	chatClearing = false;
 const serverNow = () => Date.now() + serverOffset;
 const chatPath = (a, b) => "chats/" + [a, b].sort().join("/");
 function closeChat() {
@@ -591,6 +592,7 @@ async function cleanChats() {
 	}
 }
 async function sendChat(form) {
+	if (chatClearing) return;
 	let peer = chatPeer,
 		self = uid,
 		field = form.elements.message,
@@ -609,6 +611,43 @@ async function sendChat(form) {
 		drawChat();
 	} finally {
 		button.disabled = false;
+	}
+}
+async function clearChat() {
+	const self = uid,
+		peer = chatPeer;
+	if (!self || !peer || self === peer || chatClearing) return;
+	if (!connected) {
+		chatError = "Reconnect before clearing this conversation.";
+		drawChat();
+		return;
+	}
+	if (!window.confirm(`Delete the entire conversation with ${name(peer)} for both players? This cannot be undone.`))
+		return;
+	chatClearing = true;
+	const button = el.querySelector('[data-action="clearChat"]');
+	if (button) button.disabled = true;
+	try {
+		const path = R(chatPath(self, peer));
+		if ((await get(path)).exists()) await set(path, null);
+		if (uid === self && chatPeer === peer) {
+			chatMessages = {};
+			chatError = "";
+			drawChat();
+		}
+	} catch (e) {
+		// Another participant may have cleared the same path while this request was in flight.
+		const gone = await get(R(chatPath(self, peer)))
+			.then(s => !s.exists())
+			.catch(() => false);
+		if (uid === self && chatPeer === peer) {
+			chatError = gone ? "" : "Could not clear chat. Check Firebase Rules and retry.";
+			if (gone) chatMessages = {};
+			drawChat();
+		}
+	} finally {
+		chatClearing = false;
+		if (button?.isConnected) button.disabled = false;
 	}
 }
 const R = (p = "") => (p === "" ? ref(db) : ref(db, p));
@@ -937,7 +976,7 @@ function render() {
 		html +=
 			btn("← People", "nav", "people") +
 			heading("Private conversation", name(chatPeer), "Messages expire after 8 hours.") +
-			`<div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Message</label><input id="chat-input" name="message" maxlength="500" placeholder="Say something…" autocomplete="off" required><button>Send</button></form><p class="muted">Expired messages are hidden; cleanup runs while a participant is online.</p>`;
+			`<div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Message</label><input id="chat-input" name="message" maxlength="500" placeholder="Say something…" autocomplete="off" required><button>Send</button></form>${btn("Clear chat for both players", "clearChat", "", "secondary full")}<p class="muted">Clear chat permanently deletes this conversation for both players. Expired messages are hidden; cleanup runs while a participant is online.</p>`;
 	}
 	if (screen === "people") {
 		html += heading("The usual suspects", "People.");
@@ -1262,6 +1301,10 @@ el.addEventListener("click", e => {
 		return;
 	}
 	if (!me) return;
+	if (a === "clearChat") {
+		clearChat();
+		return;
+	}
 	if (a === "chat") {
 		openChat(x);
 		return;
