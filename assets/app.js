@@ -1042,18 +1042,24 @@ function render() {
 			list(games)
 				.map(([k, g]) => `<h3>${esc(g.name)}</h3>` + versus(peerForStats, k))
 				.join("");
-	if (screen === "notifications")
+	if (screen === "notifications") {
+		let items = liveAlerts();
+
 		html +=
 			heading("Unnecessary interruptions", "Notifications.") +
-			btn("Mark all read", "readAll") +
-			liveAlerts()
-				.reverse()
-				.map(([k, a]) =>
-					card(
-						`<b>${esc(name(a.from))} · ${esc(alertText[a.type] || a.type)}</b><p>${a.readAt ? "Read" : "New"} · ${new Date(a.at).toLocaleString("id-ID")}</p>${btn("Open", "readAlert", k)}`
-					)
-				)
-				.join("");
+			(items.length
+				? btn("Clear all notifications", "clearAlerts", "", "secondary full") +
+					items
+						.reverse()
+						.map(([k, a]) =>
+							card(`<b>${esc(name(a.from))} · ${esc(alertText[a / type] || a.type)}</b>
+					<p>${a.readAt ? "Read" : "New"} · ${new Date(a.at).toLocaleDateString("id-ID")}</p>
+					${btn("Open", "readAlert", k)}`)
+						)
+						.join("")
+				: '<p class="muted">No notifications.</p>');
+	}
+
 	if (screen === "profile") {
 		html += heading("Your unofficial identity", "Profile.");
 		html += `<form id="profile"><label>Display name</label><input name="name" maxlength="30" required value="${esc(people[uid]?.name || me.name)}"><label>Avatar</label><select name="avatar">${avatars.map(a => `<option ${face(uid) === a ? "selected" : ""}>${a}</option>`).join("")}</select><label>Status</label><select name="status">${statuses.map(s => `<option ${people[uid]?.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select><button class="full">Save profile</button></form><h2>Notifications</h2>${list(
@@ -1398,10 +1404,20 @@ el.addEventListener("click", e => {
 			await readAlert(x);
 			return;
 		}
-		if (a === "readAll") {
+		if (a === "clearAlerts") {
+			let self = uid;
+			let snap = await get(R("notifications/" + self));
+
+			if (self !== uid || !snap.exists()) return;
+
 			let patch = {};
-			for (let [k, v] of liveAlerts()) if (!v.readAt) patch[k + "/readAt"] = serverTimestamp();
-			await update(R("notifications/" + uid), patch);
+			snap.forEach(child => {
+				patch[child.key] = null;
+			});
+
+			if (Object.keys(patch).length) {
+				await update(R("notifications/" + selft), patch);
+			}
 			return;
 		}
 		if (a === "togglePref") {
