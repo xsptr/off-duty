@@ -1,11 +1,11 @@
-import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js?v=20261210-5";
-import { playableGames, gentleGames } from "./new-games.js?v=20261210-5";
+import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js?v=20261210-6";
+import { playableGames, gentleGames } from "./new-games.js?v=20261210-6";
 import { wheelCandidates, chooseWheel, wheelAngle } from "./game-wheel.js";
 import { greetingFor } from "./greeting.js";
-import { kotobaBase, kanaOnly, kotobaPool, kotobaFields } from "./kotoba.js";
+import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.js?v=20261210-6";
 import { ladders, snakes, prompts, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js";
-import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-5";
-import { modesFor, poolFor, choosePool, selectionFields, customData, customLabel } from "./questions.js?v=20261210-5";
+import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-6";
+import { modesFor, poolFor, choosePool, selectionFields, customData, customLabel } from "./questions.js?v=20261210-6";
 import { firebaseConfig, avatars, statuses } from "./config.js";
 import {
 	games,
@@ -19,7 +19,7 @@ import {
 	banks,
 	modeLabels,
 	instructions
-} from "./content.js?v=20261210-5";
+} from "./content.js?v=20261210-6";
 import { list, ids, accepted, bingoLines, shuffled, boardState } from "./engine.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
@@ -106,6 +106,11 @@ let stats = {},
 	wheelRotation = 0,
 	wheelTimer = null,
 	kotobaHint = "",
+	kotobaCategory = "all",
+	kotobaDirection = "meaning",
+	kotobaListCategory = "all",
+	kotobaSearch = "",
+	kotobaVisible = 40,
 	homeGreeting = "";
 const DAY = 86400000;
 const defaultPrefs = {
@@ -216,7 +221,7 @@ function alertUpdate(v) {
 				clockReady &&
 				a.at > serverNow() - alertTTL(a) &&
 				!a.readAt &&
-				!(a.type === "chat" && screen === "chat" && chatPeer === a.from) &&
+				!(a.type === "chat" && (screen === "chat" || roomChatEl) && chatPeer === a.from) &&
 				claimToast(k)
 			)
 				toast(alertText[a.type] + " " + (a.from === uid ? "" : name(a.from)), a.type, k);
@@ -224,7 +229,7 @@ function alertUpdate(v) {
 	}
 	alertsReady = true;
 	refreshBell();
-	if (screen === "chat") markChatRead();
+	if (screen === "chat" || roomChatEl) markChatRead();
 	render();
 }
 function alertPatch(peer, type, refId, patch, key = "") {
@@ -232,7 +237,7 @@ function alertPatch(peer, type, refId, patch, key = "") {
 	patch["notifications/" + peer + "/" + k] = { from: uid, type, refId, at: serverTimestamp() };
 }
 async function markChatRead() {
-	if (screen !== "chat" || !chatPeer || document.hidden) return;
+	if ((screen !== "chat" && !roomChatEl) || !chatPeer || document.hidden) return;
 	let p = {};
 	for (let [k, a] of liveAlerts())
 		if (!a.readAt && a.type === "chat" && a.from === chatPeer) p[k + "/readAt"] = serverTimestamp();
@@ -449,7 +454,7 @@ function currentCustom() {
 }
 async function selectQuestions(id, s, p) {
 	if (s.type === "kotoba") {
-		const pool = kotobaPool(customKotoba);
+		const pool = kotobaPool(customKotoba, s.kotobaCategory || "all");
 		const count = Math.min(s.requestedRounds || 5, pool.length);
 		let picked = choosePool(pool, count, id).picked;
 		if (p.length === 2) {
@@ -462,7 +467,7 @@ async function selectQuestions(id, s, p) {
 			picked = Object.values(tx.snapshot.val().last || {}).map(key => pool.find(q => q.key === key));
 			if (picked.length !== count || picked.some(q => !q)) throw Error("Kotoba pilihan tidak tersedia.");
 		}
-		return kotobaFields(picked, pool, id);
+		return kotobaFields(picked, pool, id, s.kotobaDirection || "meaning");
 	}
 	let pool = poolFor(s.type, s.mode || "mixed", Object.values(s.customCandidates || {}));
 	let count = Math.min(s.requestedRounds || 10, pool.length);
@@ -495,7 +500,7 @@ function applyFields(obj, fields) {
 	return obj;
 }
 function questionSettings() {
-	if (chosenGame === "kotoba") return card(`<h3>Kotoba Kissa</h3><p>${kotobaBase.length + Object.keys(customKotoba).length} kata tersedia · hiragana dan romaji, tanpa kanji.</p><p>Ronde: ${roundCount}</p><div class="options">${[5, 10, 15, 20].map(n => btn(String(n), "roundCount", n, roundCount === n ? "" : "secondary")).join("")}</div>${btn("Lihat / tambah kotoba", "nav", "kotobaBank", "secondary full")}`);
+	if (chosenGame === "kotoba") return card(`<h3>Kotoba Kissa</h3><p>${kotobaPool(customKotoba, kotobaCategory).length} kotoba tersedia · tanpa kanji.</p><label>Materi</label><div class="options kotoba-categories">${Object.entries(kotobaCategories).map(([key,label]) => btn((kotobaCategory === key ? "✓ " : "") + label, "kotobaCategory", key)).join("")}</div><label>Arah tebakan</label><div class="options">${btn((kotobaDirection === "meaning" ? "✓ " : "") + "Tebak arti Indonesia", "kotobaDirection", "meaning")}${btn((kotobaDirection === "japanese" ? "✓ " : "") + "Tebak kata Jepang", "kotobaDirection", "japanese")}</div><p>Ronde: ${roundCount}</p><div class="options">${[5, 10, 15, 20].map(n => btn(String(n), "roundCount", n, roundCount === n ? "" : "secondary")).join("")}</div>${btn("Lihat / tambah kotoba", "nav", "kotobaBank", "secondary full")}`);
 	let ms = modesFor(chosenGame);
 	if (!ms.length) return "";
 	let n =
@@ -548,6 +553,7 @@ let chatPeer = "",
 	chatMessages = {},
 	chatReplyKey = "",
 	chatOff = null,
+	roomChatEl = null,
 	chatError = "",
 	chatTimer = null,
 	serverOffset = 0,
@@ -556,8 +562,19 @@ let chatPeer = "",
 	chatClearing = false;
 const serverNow = () => Date.now() + serverOffset;
 const chatPath = (a, b) => "chats/" + [a, b].sort().join("/");
+function positionRoomChat() {
+	if (!roomChatEl || !window.visualViewport) return;
+	roomChatEl.style.top = window.visualViewport.offsetTop + "px";
+	roomChatEl.style.height = window.visualViewport.height + "px";
+}
 function closeChat() {
 	if (chatOff) chatOff();
+	window.visualViewport?.removeEventListener("resize", positionRoomChat);
+	window.visualViewport?.removeEventListener("scroll", positionRoomChat);
+	roomChatEl?.remove();
+	roomChatEl = null;
+	document.body.classList.remove("room-chat-open");
+	el.inert = false;
 	chatOff = null;
 	chatPeer = "";
 	chatMessages = {};
@@ -571,11 +588,9 @@ function stopChat() {
 	clockReady = false;
 	serverOffset = 0;
 }
-function openChat(peer) {
+function subscribeChat(peer) {
 	closeChat();
 	chatPeer = peer;
-	screen = "chat";
-	markChatRead();
 	chatOff = onValue(
 		R(chatPath(uid, peer)),
 		snap => {
@@ -587,18 +602,58 @@ function openChat(peer) {
 			drawChat();
 		}
 	);
+}
+function openChat(peer) {
+	subscribeChat(peer);
+	screen = "chat";
+	markChatRead();
 	render();
 }
+function openRoomChat(peer) {
+	const s = sessions[gameId];
+	if (screen !== "play" || !s || expired(s) || accepted(s).length !== 2 || !accepted(s).includes(uid) || !accepted(s).includes(peer)) return;
+	subscribeChat(peer);
+	roomChatEl = document.createElement("div");
+	roomChatEl.className = "room-chat-overlay";
+	roomChatEl.innerHTML = `<div class="room-chat-backdrop" data-room-action="close" aria-hidden="true"></div><section class="room-chat-sheet" role="dialog" aria-modal="true" aria-label="Chat dengan ${esc(name(peer))}"><div class="room-chat-head"><div><b>Chat dengan ${esc(name(peer))}</b><small>Pesan berlaku 8 jam · percakapan privat kalian</small></div><button type="button" class="secondary" data-room-action="close" aria-label="Tutup chat">✕</button></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Pesan</label><input id="chat-input" name="message" maxlength="500" placeholder="Tulis pesan…" autocomplete="off" required><button>Kirim</button></form><button type="button" class="room-chat-full" data-room-action="full">Buka chat penuh</button></section>`;
+	document.body.append(roomChatEl);
+	document.body.classList.add("room-chat-open");
+	el.inert = true;
+	roomChatEl.addEventListener("click", e => {
+		const local = e.target.closest("[data-room-action]");
+		if (local?.dataset.roomAction === "close") { closeChat(); render(); return; }
+		if (local?.dataset.roomAction === "full") { const to = chatPeer; openChat(to); return; }
+		const action = e.target.closest("[data-action]");
+		if (action) handleChatAction(action.dataset.action, action.dataset.arg);
+	});
+	roomChatEl.addEventListener("submit", e => {
+		if (e.target.id !== "chat-form") return;
+		e.preventDefault();
+		sendChat(e.target);
+	});
+	roomChatEl.addEventListener("keydown", e => {
+		if (e.key === "Escape") { closeChat(); render(); }
+	});
+	window.visualViewport?.addEventListener("resize", positionRoomChat);
+	window.visualViewport?.addEventListener("scroll", positionRoomChat);
+	positionRoomChat();
+	roomChatEl.querySelector('button[data-room-action="close"]')?.focus();
+	markChatRead();
+	drawChat();
+	const pane = roomChatEl.querySelector("#chat-log");
+	if (pane) pane.scrollTop = pane.scrollHeight;
+}
 function drawChat() {
-	let pane = el.querySelector("#chat-log");
-	if (!pane || screen !== "chat") return;
+	const root = roomChatEl || el;
+	let pane = root.querySelector("#chat-log");
+	if (!pane || (!roomChatEl && screen !== "chat")) return;
 	let nearBottom = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 70;
 	let rows = Object.entries(chatMessages)
 		.filter(([k, m]) => clockReady && m.at > serverNow() - CHAT_TTL)
 		.sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0]));
 	let visible = Object.fromEntries(rows);
 	if (chatReplyKey && !visible[chatReplyKey]) chatReplyKey = "";
-	let replyBar = el.querySelector("#chat-reply-bar");
+	let replyBar = root.querySelector("#chat-reply-bar");
 	if (replyBar) replyBar.innerHTML = chatReplyKey
 		? `<div class="chat-reply-selection"><div><b>Balas ${esc(name(visible[chatReplyKey].from))}</b><small>${esc(visible[chatReplyKey].text.slice(0, 90))}</small></div>${btn("✕", "cancelReply", "", "secondary")}</div>`
 		: "";
@@ -614,6 +669,23 @@ function drawChat() {
 					.join("")
 			: '<p class="muted center">No recent messages. Say something unnecessary.</p>');
 	if (nearBottom) pane.scrollTop = pane.scrollHeight;
+}
+function handleChatAction(action, key) {
+	if (action === "replyChat") {
+		if (!chatMessages[key] || chatMessages[key].at <= serverNow() - CHAT_TTL) { chatError = "Pesan sudah tidak tersedia."; drawChat(); return true; }
+		chatReplyKey = key;
+		chatError = "";
+		drawChat();
+		(roomChatEl || el).querySelector("#chat-input")?.focus();
+		return true;
+	}
+	if (action === "cancelReply") { chatReplyKey = ""; drawChat(); return true; }
+	if (action === "jumpReply") {
+		let target = (roomChatEl || el).querySelector(`#chat-msg-${CSS.escape(key)}`);
+		if (target) { target.scrollIntoView({ behavior: "smooth", block: "center" }); target.classList.add("chat-target"); setTimeout(() => target.classList.remove("chat-target"), 1300); }
+		return true;
+	}
+	return false;
 }
 async function cleanChats() {
 	if (cleaning || !uid || !me || !connected || !clockReady) return;
@@ -994,10 +1066,26 @@ function gameWheelView() {
 	}).join("");
 	return card(`<div class="eyebrow">Pilihan cepat · dua pemain</div><h2>Putar game acak.</h2><p class="muted">Semua ${options.length} game aktif ikut putaran. Putaran tidak membuat sesi; undangan baru dibuat setelah kamu meninjau pilihannya.</p><div class="wheel-wrap"><div class="wheel-pointer">▼</div><div class="game-wheel" id="game-wheel" style="background:conic-gradient(${gradient});transform:rotate(${wheelRotation}deg)">${icons}<span class="wheel-hub">🎲</span></div></div>${wheelSpinning ? '<p class="muted center" role="status">Memilih game…</p>' : wheelResult ? `<div class="wheel-result" role="status"><b>${esc(games[wheelResult].icon)} ${esc(games[wheelResult].name)}</b><small>${esc(games[wheelResult].desc)}</small></div>${btn("Lanjut ke undangan", "wheelInvite", "", "full")}` : ""}${btn(wheelResult ? "Putar lagi" : "Putar sekarang", "spinWheel", "", "secondary full")}`);
 }
+function kotobaBankView() {
+	const pool = kotobaPool(customKotoba, kotobaListCategory);
+	const queryText = kotobaSearch.trim().toLocaleLowerCase();
+	const filtered = pool.filter(q => !queryText || q.data.slice(0, 3).some(v => String(v).toLocaleLowerCase().includes(queryText)));
+	return heading("Kotoba Kissa", "Bank kotoba.", "Empat materi · soal tanpa kanji") +
+		btn("← Kembali ke undangan", "nav", "invite", "secondary full") +
+		card(`<h3>Tambah kotoba</h3><form id="kotoba-form"><label>Hiragana / katakana</label><input name="jp" maxlength="40" required placeholder="うれしい"><label>Romaji</label><input name="romaji" maxlength="60" required placeholder="ureshii"><label>Arti Indonesia</label><input name="meaning" maxlength="80" required placeholder="senang"><label>Catatan (opsional)</label><input name="note" maxlength="120" placeholder="Misalnya: untuk perasaan"><button class="full">Simpan kotoba</button></form>`) +
+		card(`<form id="kotoba-filter"><label>Materi</label><select name="category">${Object.entries(kotobaCategories).map(([id,label]) => `<option value="${id}" ${id === kotobaListCategory ? "selected" : ""}>${esc(label)}</option>`).join("")}</select><label>Cari kata, romaji, atau arti</label><input name="search" value="${esc(kotobaSearch)}" placeholder="Cari kotoba"><button class="full">Tampilkan</button></form>`) +
+		`<p class="muted">${filtered.length} soal · menampilkan ${Math.min(filtered.length,kotobaVisible)}. Kotoba tambahan masuk ke sesi baru.</p>` +
+		filtered.slice(0,kotobaVisible).map(({key,data}) => card(`<b>${esc(data[0])}</b> · ${esc(data[1])}<p>${esc(data[2])}</p>${key.startsWith("c_") && customKotoba[key.slice(2)]?.owner === uid ? btn("Hapus", "deleteKotoba", key.slice(2)) : ""}`)).join("") +
+		(filtered.length > kotobaVisible ? btn("Tampilkan lebih banyak", "kotobaMore", "", "secondary full") : "");
+}
 function render() {
 	if (!me || !uid) {
 		portalView();
 		return;
+	}
+	if (roomChatEl) {
+		const current = sessions[gameId];
+		if (screen !== "play" || !current || expired(current) || accepted(current).length !== 2 || !accepted(current).includes(chatPeer)) closeChat();
 	}
 	document.body.classList.remove("locked");
 	let html = `<header><div><strong>on duty, off topic.</strong><div class="muted">${connected ? "Connected" : "Reconnecting…"}</div></div>${btn("🔔 " + unread(), "nav", "notifications")}${btn(face(uid) + " Profile", "nav", "profile")}</header>`;
@@ -1049,25 +1137,15 @@ function render() {
 			btn("Back", "nav", "games", "secondary full");
 	}
 	if (screen === "questions") html += questionLab();
-	if (screen === "kotobaBank") {
-		html += heading("Kotoba Kissa", "Bank kotoba.", "Materi Irodori A1 · hiragana tanpa kanji") +
-			btn("← Kembali ke undangan", "nav", "invite", "secondary full") +
-			card(`<h3>Tambah kotoba</h3><form id="kotoba-form"><label>Hiragana / katakana</label><input name="jp" maxlength="40" required placeholder="うれしい"><label>Romaji</label><input name="romaji" maxlength="60" required placeholder="ureshii"><label>Arti Indonesia</label><input name="meaning" maxlength="80" required placeholder="senang"><label>Catatan (opsional)</label><input name="note" maxlength="120" placeholder="Misalnya: untuk perasaan"><button class="full">Simpan kotoba</button></form>`) +
-			`<p class="muted">${kotobaBase.length} kata materi · ${Object.keys(customKotoba).length} kata tambahan. Kata baru akan digunakan mulai sesi berikutnya.</p>` +
-			kotobaBase.map(w => card(`<b>${esc(w[0])}</b> · ${esc(w[1])}<p>${esc(w[2])}</p>`)).join("") +
-			list(customKotoba).map(([id,w]) => card(`<b>${esc(w.jp)}</b> · ${esc(w.romaji)}<p>${esc(w.meaning)}</p>${w.owner === uid ? btn("Hapus", "deleteKotoba", id) : ""}`)).join("");
-	}
+	if (screen === "kotobaBank") html += kotobaBankView();
 	if (screen === "play") {
 		let s = sessions[gameId];
 		html += btn("← Games", "nav", "games");
 		html += s && !expired(s) ? playView(gameId, s) : "<p>Session unavailable or expired.</p>";
-		if (s && accepted(s).length === 2 && accepted(s).includes(uid))
-			html += btn(
-				"Private chat",
-				"chat",
-				accepted(s).find(u => u !== uid),
-				"secondary full"
-			);
+		if (s && !expired(s) && accepted(s).length === 2 && accepted(s).includes(uid)) {
+			const peer = accepted(s).find(u => u !== uid), count = unreadPeer(peer);
+			html += `<button type="button" class="room-chat-fab" data-action="roomChat" data-arg="${esc(peer)}" aria-label="Chat dengan ${esc(name(peer))}${count ? ", " + count + " pesan baru" : ""}">💬 <span>Chat${count ? ` <b class="room-chat-count">${count}</b>` : ""}</span></button>`;
+		}
 	}
 	if (screen === "chat") {
 		html +=
@@ -1140,17 +1218,16 @@ function render() {
 				.map(([k, g]) => `<h3>${esc(g.name)}</h3>` + versus(peerForStats, k))
 				.join("");
 	if (screen === "notifications") {
-		let items = liveAlerts();
+		let items = liveAlerts().sort((a, b) => b[1].at - a[1].at || b[0].localeCompare(a[0]));
 
 		html +=
 			heading("Unnecessary interruptions", "Notifications.") +
 			(items.length
 				? btn("Clear all notifications", "clearAlerts", "", "secondary full") +
 					items
-						.reverse()
 						.map(([k, a]) =>
 							card(`<b>${esc(name(a.from))} · ${esc(alertText[a.type] || a.type)}</b>
-					<p>${a.readAt ? "Read" : "New"} · ${new Date(a.at).toLocaleDateString("id-ID")}</p>
+					<p>${a.readAt ? "Read" : "New"} · ${new Date(a.at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</p>
 					${btn("Open", "readAlert", k)}`)
 						)
 						.join("")
@@ -1330,7 +1407,8 @@ function playView(id, s) {
 		if (!Array.isArray(x) || !Array.isArray(x[1])) return h + card("Kotoba sesi belum siap. Coba buka kembali sesi.");
 		q = x[0];
 		opts = x[1];
-		h += `<div class="kotoba-prompt"><span class="eyebrow">ことば · Apa artinya?</span><div class="kotoba-jp">${esc(q)}</div><div class="muted">${kotobaHint === id + ":" + r || a.all ? esc(x[3]) : btn("Lihat romaji", "kotobaHint", "", "secondary")}</div></div>`;
+		const reverse = x[6] === "japanese";
+		h += `<div class="kotoba-prompt"><span class="eyebrow">${reverse ? "Arti ini dalam bahasa Jepang?" : "ことば · Apa artinya?"}</span><div class="kotoba-jp ${reverse ? "kotoba-meaning" : ""}">${esc(q)}</div>${reverse ? "" : `<div class="muted">${kotobaHint === id + ":" + r || a.all ? esc(x[3]) : btn("Lihat romaji", "kotobaHint", "", "secondary")}</div>`}</div>`;
 	} else if (s.type === "guess") {
 		let x = questionAt(s, r);
 		q = x[0];
@@ -1353,7 +1431,7 @@ function playView(id, s) {
 	h += `<div class="eyebrow">Round ${r + 1} / ${s.total}</div>${s.type === "kotoba" ? "" : `<h2>${esc(q)}</h2>`}`;
 	if (a.all) {
 		h += p.map(u => card(`<b>${esc(name(u))}</b><p>${esc(opts[a.all[u]?.value] ?? "Skipped")}</p>`)).join("");
-		if (s.type === "trivia" || s.type === "kotoba") h += card(`${s.type === "kotoba" ? "Arti: " : "Correct: "}${esc(opts[questionAt(s, r)[2]])}${s.type === "kotoba" && questionAt(s,r)[4] ? `<p>${esc(questionAt(s,r)[4])}</p>` : ""}`);
+		if (s.type === "trivia" || s.type === "kotoba") h += card(`${s.type === "kotoba" ? (questionAt(s,r)[6] === "japanese" ? "Bahasa Jepang: " : "Arti: ") : "Correct: "}${esc(opts[questionAt(s, r)[2]])}${s.type === "kotoba" && questionAt(s,r)[6] === "japanese" ? ` · ${esc(questionAt(s,r)[3])}` : ""}${s.type === "kotoba" && questionAt(s,r)[4] ? `<p>${esc(questionAt(s,r)[4])}</p>` : ""}`);
 		if (s.type === "guess" || s.type === "choice")
 			h += card(
 				p.every(u => a.all[u]?.value >= 0) && new Set(p.map(u => a.all[u]?.value)).size === 1
@@ -1423,6 +1501,13 @@ el.addEventListener("submit", e => {
 			notice = "Kotoba ditambahkan untuk sesi baru.";
 			e.target.reset();
 		});
+		return;
+	}
+	if (e.target.id === "kotoba-filter") {
+		kotobaListCategory = Object.hasOwn(kotobaCategories, f.category) ? f.category : "all";
+		kotobaSearch = String(f.search || "").trim().slice(0, 80);
+		kotobaVisible = 40;
+		render();
 		return;
 	}
 	if (e.target.id === "access") {
@@ -1522,20 +1607,7 @@ el.addEventListener("click", e => {
 		return;
 	}
 	if (!me) return;
-	if (a === "replyChat") {
-		if (!chatMessages[x] || chatMessages[x].at <= serverNow() - CHAT_TTL) { chatError = "Pesan sudah tidak tersedia."; drawChat(); return; }
-		chatReplyKey = x;
-		chatError = "";
-		drawChat();
-		el.querySelector("#chat-input")?.focus();
-		return;
-	}
-	if (a === "cancelReply") { chatReplyKey = ""; drawChat(); return; }
-	if (a === "jumpReply") {
-		let target = el.querySelector(`#chat-msg-${CSS.escape(x)}`);
-		if (target) { target.scrollIntoView({ behavior: "smooth", block: "center" }); target.classList.add("chat-target"); setTimeout(() => target.classList.remove("chat-target"), 1300); }
-		return;
-	}
+	if (handleChatAction(a, x)) return;
 	if (a === "spinWheel") {
 		if (wheelSpinning) return;
 		const options = wheelCandidates(games, playableGames);
@@ -1565,7 +1637,8 @@ el.addEventListener("click", e => {
 		const peers = list(people).filter(([u]) => u !== uid);
 		selected = peers.length === 1 ? [peers[0][0]] : [];
 		mode = chosenGame === "reply" ? "flirty" : "mixed";
-		roundCount = 10;
+		roundCount = x === "kotoba" ? 5 : 10;
+		if (x === "kotoba") { kotobaCategory = "all"; kotobaDirection = "meaning"; }
 		rematchOf = "";
 		screen = "invite";
 		render();
@@ -1598,7 +1671,7 @@ el.addEventListener("click", e => {
 		return;
 	}
 	if (a === "nav") {
-		if (screen === "chat") {
+		if (screen === "chat" || roomChatEl) {
 			closeChat();
 			el.innerHTML = "";
 		}
@@ -1622,6 +1695,21 @@ el.addEventListener("click", e => {
 		render();
 		return;
 	}
+	if (a === "kotobaCategory") {
+		if (Object.hasOwn(kotobaCategories, x)) kotobaCategory = x;
+		render();
+		return;
+	}
+	if (a === "kotobaDirection") {
+		if (x === "meaning" || x === "japanese") kotobaDirection = x;
+		render();
+		return;
+	}
+	if (a === "kotobaMore") {
+		kotobaVisible += 40;
+		render();
+		return;
+	}
 	if (a === "questionSource") {
 		source = x;
 		render();
@@ -1642,10 +1730,15 @@ el.addEventListener("click", e => {
 		return;
 	}
 	if (a === "open") {
+		if (roomChatEl) closeChat();
 		gameId = x;
 		screen = "play";
 		loadAnswers(x, sessions[x]);
 		render();
+		return;
+	}
+	if (a === "roomChat") {
+		openRoomChat(x);
 		return;
 	}
 	if (a === "kotobaHint") {
@@ -1737,7 +1830,13 @@ el.addEventListener("click", e => {
 					throw Error("No questions in this category.");
 				if (!selected.length) applyFields(obj, await selectQuestions(id, obj, [uid]));
 			}
-			if (chosenGame === "kotoba") obj.requestedRounds = roundCount;
+			if (chosenGame === "kotoba") {
+				const entries = kotobaPool(customKotoba, kotobaCategory);
+				if (entries.length < 4 || new Set(entries.map(q => q.data[2])).size < 4) throw Error("Kategori ini memerlukan minimal empat kotoba dengan arti berbeda. Tambahkan kata di bank atau pilih materi lain.");
+				obj.requestedRounds = roundCount;
+				obj.kotobaCategory = kotobaCategory;
+				obj.kotobaDirection = kotobaDirection;
+			}
 			if (rematchOf) obj.rematchOf = rematchOf;
 			let patch = { ["sessions/" + id]: obj };
 			Object.keys(members).forEach(u => {

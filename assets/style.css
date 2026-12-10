@@ -10,6 +10,21 @@
 /* Kotoba Kissa: compact cards and comfortable touch targets on 390px phones. */
 .kotoba-prompt{margin:18px 0 14px;padding:24px 16px;text-align:center;border:1px solid #dce6d4;border-radius:20px;background:#eaf0e8}
 .kotoba-jp{font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans CJK JP",sans-serif;font-size:clamp(34px,10vw,52px);font-weight:700;line-height:1.3;overflow-wrap:anywhere;margin:14px 0 9px}
+.kotoba-meaning{font-family:inherit;font-size:clamp(22px,6vw,31px);line-height:1.35}
+.kotoba-categories{display:flex;flex-wrap:wrap;gap:7px}.kotoba-categories button{flex:1 1 44%;margin:0;font-size:12px}
 .kotoba-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .kotoba-options button{min-height:68px;margin:0;white-space:normal;line-height:1.3;padding:10px}
 @media(max-width:360px){.kotoba-options{grid-template-columns:1fr}.kotoba-options button{min-height:50px}}
+
+/* Chat panel stays outside the game DOM, so live rounds cannot erase a typed draft. */
+.room-chat-fab{position:fixed;right:max(18px,calc((100vw - 520px)/2 + 22px));bottom:calc(78px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:7px;min-height:50px;border-radius:28px;padding:11px 17px;box-shadow:0 8px 25px #39352e3b;background:var(--ink);color:#fff}
+.room-chat-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;background:var(--accent);border-radius:20px;color:#fff;font-size:11px}
+.room-chat-overlay{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:950;display:flex;align-items:flex-end;justify-content:center}
+.room-chat-open{overflow:hidden}.room-chat-backdrop{position:absolute;inset:0;background:#231d1aa3;touch-action:none}
+.room-chat-sheet{position:relative;z-index:1;display:flex;flex-direction:column;min-height:0;width:min(100%,520px);height:min(76%,620px);padding:16px 16px max(12px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:var(--paper);box-shadow:0 -15px 45px #231d1a30}
+.room-chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px}
+.room-chat-head b,.room-chat-head small{display:block}.room-chat-head small{line-height:1.35;margin-top:3px}.room-chat-head button{min-height:42px;min-width:42px;padding:6px}
+.room-chat-sheet .chat-log{height:auto;min-height:0;flex:1;overflow-y:auto}
+.room-chat-sheet .chat-form{flex:none;margin:8px 0 3px}.room-chat-sheet #chat-reply-bar{flex:none}
+.room-chat-full{width:100%;min-height:34px;padding:5px;background:transparent;color:var(--accent);font-size:12px}
+@media(max-height:560px){.room-chat-sheet{height:95%;padding-top:8px}.room-chat-head{padding-bottom:6px}}
