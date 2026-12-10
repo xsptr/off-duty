@@ -17,3 +17,10 @@
 - Menambah bank prompt terpisah, pemilihan tanpa pengulangan untuk pasangan, izin jawaban teks yang dibatasi panjangnya, dan ringkasan hasil.
 - Mempertahankan bank 1.050 entri beserta indeks lama, Auth, Rules untuk sesi lama, obrolan, notifikasi, dan statistik permanen.
 - Memperluas pengujian inti menjadi 15 tipe game termasuk tipe warisan. Pengujian Rules Firebase langsung dan Safari fisik tetap perlu dilakukan sebelum rilis produksi.
+
+## Ular Tangga Mini — 10 Desember 2026
+
+- Menambah game papan dua pemain 30 petak. Lemparan dadu terlihat di kedua layar sebelum tombol Jalan memindahkan pion.
+- Menampilkan arah dan tujuan setiap ular/tangga; petak obrolan muncul pada kedua pemain, hanya pemilik giliran yang menjawab atau melewati.
+- Menambah validasi pergantian giliran dan perpindahan petak dalam Realtime Database Rules; hasil kemenangan masuk statistik permanen dan head-to-head.
+- Menjaga game lama, bank 1.050 entri, akun serta data Firebase lama. Pengacakan dadu tetap dilakukan di browser dan tidak dapat dijamin anti-manipulasi tanpa server tepercaya.

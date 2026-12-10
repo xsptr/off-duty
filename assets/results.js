@@ -21,6 +21,14 @@ export function calculate(s, rounds = {}) {
 	let winners = [],
 		matches = 0,
 		played = 0;
+	if (s.type === "snake") {
+		const b = s.board;
+		if (p.length !== 2 || b?.phase !== "done" || ![b.p0, b.p1].includes(30)) throw Error("Board is unfinished.");
+		const winner = b.p0 === 30 ? p[0] : p[1];
+		points[winner] = 15;
+		metrics[winner] = 1;
+		return { points, metrics, winners: [winner], played: b.turn, matches, breakdown };
+	}
 	if (["ttt", "connect"].includes(s.type)) {
 		const w = s.type === "ttt" ? 3 : 7,
 			b = boardState(s.moves, p, w, w === 3 ? 3 : 6, w === 3 ? 3 : 4);

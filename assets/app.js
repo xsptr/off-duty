@@ -1,5 +1,6 @@
 import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js";
 import { playableGames, gentleGames } from "./new-games.js";
+import { ladders, snakes, prompts, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js";
 import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js";
 import { modesFor, poolFor, choosePool, selectionFields, customData, customLabel } from "./questions.js";
 import { firebaseConfig, avatars, statuses } from "./config.js";
@@ -313,7 +314,8 @@ async function finishGame(id, s) {
 }
 function maybeFinish(id, s) {
 	if (s?.status !== "active" || s.members?.[uid] !== "accepted" || !connected || !clockReady || !s.version) return;
-	if (["ttt", "connect"].includes(s.type)) {
+	if (s.type === "snake" && s.board?.phase === "done") finalize(id, s).catch(() => {});
+	else if (["ttt", "connect"].includes(s.type)) {
 		let w = s.type === "ttt" ? 3 : 7;
 		if (boardState(s.moves, accepted(s), w, w === 3 ? 3 : 6, w === 3 ? 3 : 4).done) finalize(id, s).catch(() => {});
 	} else if (roundGames.includes(s.type) && s.round + 1 === s.total && answerCache[id + ":" + s.round]?.all)
@@ -362,6 +364,7 @@ function resultView(id, s) {
 			`<p>${b.turn} moves · final board</p><div class="board" style="grid-template-columns:repeat(${n},1fr)">${b.b.map(v => `<button disabled>${v ? (v === p[0] ? "✕" : "◯") : "·"}</button>`).join("")}</div>`
 		);
 	}
+	if (s.type === "snake" && s.board) hero += card(`<h3>Papan terakhir</h3><p>${esc(name(accepted(s)[0]))}: ${s.board.p0}/30 · ${esc(name(accepted(s)[1]))}: ${s.board.p1}/30</p><small>${s.board.turn} giliran selesai</small>`);
 	let rows = list(z.breakdown)
 		.map(([r, b]) => {
 			let q = questionAt(s, +r);
@@ -1113,6 +1116,55 @@ function render() {
 		if (pane) pane.scrollTop = pane.scrollHeight;
 	}
 }
+function snakeView(s) {
+	const b = s.board || initialBoard(), p = accepted(s), player = b.turn % 2, myTurn = p[player] === uid;
+	const cells = squares().map(n => {
+		const jump = ladders[n] || snakes[n];
+		const kind = ladders[n] ? "ladder" : snakes[n] ? "snake" : prompts[n] ? "prompt" : n === 30 ? "finish" : "";
+		const icon = ladders[n] ? "🪜" : snakes[n] ? "🐍" : prompts[n] ? "💬" : n === 30 ? "🏁" : "";
+		const pieces = [b.p0 === n ? '<span class="snake-piece first">🐱</span>' : "", b.p1 === n ? '<span class="snake-piece second">🦊</span>' : ""].join("");
+		return `<div class="snake-cell ${kind}" aria-label="Petak ${n}${jump ? " menuju " + jump : ""}"><b>${n}</b><span class="snake-icon">${icon}</span>${jump ? `<small>${ladders[n] ? "↗" : "↘"} ${jump}</small>` : ""}<div class="snake-pieces">${pieces}</div></div>`;
+	}).join("");
+	let info = `<div class="snake-players">${p.map((u, i) => `<div class="snake-player ${player === i && b.phase !== "done" ? "active" : ""}"><span>${i ? "🦊" : "🐱"}</span><div><b>${esc(name(u))}</b><small>Petak ${b[i ? "p1" : "p0"]}/30</small></div></div>`).join("")}</div>`;
+	info += `<div class="snake-board" role="img" aria-label="Papan ular tangga 30 petak">${cells}</div><p class="muted snake-paths">🪜 3→11 · 8→16 · 19→27<br>🐍 14→5 · 21→10 · 26→17</p>`;
+	if (b.last) info += card(`<small>Langkah terakhir · ${esc(name(p[b.last.player]))}</small><p>🎲 ${b.last.roll} · ${b.last.from || "Mulai"} → ${b.last.land}${b.last.to !== b.last.land ? " → " + b.last.to : ""}</p>${b.last.note ? `<p>💬 ${esc(b.last.note)}</p>` : ""}`);
+	if (b.phase === "done") return info + card(`<h2>🏁 ${esc(name(p[b.last.player]))} sampai di petak 30!</h2><p>Menyiapkan hasil akhir…</p>`);
+	if (b.phase === "prompt") {
+		info += card(`<div class="eyebrow">Petak obrolan · ${b.last.land}</div><h2>${esc(prompts[b.last.land])}</h2><p class="muted">${esc(name(p[player]))} menjawab atau melewati. Pertanyaan ini terlihat di kedua layar.</p>${myTurn ? `<form id="snake-note"><label>Jawaban singkat (opsional)</label><input name="note" maxlength="180" placeholder="Tulis jawaban…"><button class="full">Kirim & lanjut</button></form>${btn("Lewati & lanjut", "snakeSkip", "", "secondary full")}` : '<p class="muted">Menunggu jawaban temanmu…</p>'}`);
+		return info;
+	}
+	info += card(`<div class="eyebrow">Giliran ${esc(name(p[player]))}</div><h2>${b.phase === "move" ? "Dadu menunjukkan " + b.roll : "Siap jalan?"}</h2><p>${b.phase === "move" ? "Lihat hasil dadu, lalu tekan Jalan untuk menggerakkan pion." : myTurn ? "Lempar dadu untuk memulai giliranmu." : "Menunggu temanmu melempar dadu."}</p>${myTurn ? btn(b.phase === "move" ? "👣 Jalan " + b.roll + " langkah" : "🎲 Lempar dadu", b.phase === "move" ? "snakeMove" : "snakeRoll", "", "full") : ""}`);
+	return info;
+}
+async function snakeAction(action) {
+	const id = gameId, s = sessions[id];
+	if (!s || s.type !== "snake" || s.status !== "active") throw Error("Sesi tidak tersedia.");
+	const roll = action === "roll" ? 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 6) : 0;
+	const tx = await runTransaction(R(`sessions/${id}/board`), old => {
+		if (!old || accepted(s)[old.turn % 2] !== uid || old.phase !== action) return;
+		return action === "roll" ? rolledBoard(old, roll) : movedBoard(old);
+	}, { applyLocally: false });
+	if (!tx.committed) throw Error("Giliran berubah. Muat ulang sesi lalu coba lagi.");
+	const next = tx.snapshot.val();
+	if (next.phase !== "done") {
+		const patch = { [`sessions/${id}/lastActivity`]: serverTimestamp() };
+		if (action === "move" && next.phase === "roll") alertPatch(accepted(s)[next.turn % 2], "turn", id, patch, `snake_${id}_${next.turn}`);
+		await update(R(), patch).catch(() => {});
+	}
+	if (next.phase === "done") maybeFinish(id, { ...s, board: next });
+}
+async function submitSnakeNote(note) {
+	const id = gameId, s = sessions[id];
+	if (!s || s.type !== "snake" || s.status !== "active") throw Error("Sesi tidak tersedia.");
+	const tx = await runTransaction(R(`sessions/${id}/board`), old => {
+		if (!old || old.phase !== "prompt" || accepted(s)[old.turn % 2] !== uid) return;
+		return answeredBoard(old, note);
+	}, { applyLocally: false });
+	if (!tx.committed) throw Error("Pertanyaan sudah ditutup atau giliran berubah.");
+	const next = tx.snapshot.val(), patch = { [`sessions/${id}/lastActivity`]: serverTimestamp() };
+	alertPatch(accepted(s)[next.turn % 2], "turn", id, patch, `snake_${id}_${next.turn}`);
+	await update(R(), patch).catch(() => {});
+}
 function playView(id, s) {
 	let g = games[s.type],
 		p = accepted(s),
@@ -1128,6 +1180,7 @@ function playView(id, s) {
 		return h + '<p class="muted">Waiting for invitations.</p>';
 	}
 	if (s.status === "finished") return h + resultView(id, s);
+	if (s.type === "snake") return h + snakeView(s);
 	if (s.type === "ttt" || s.type === "connect") {
 		let w = s.type === "ttt" ? 3 : 7,
 			hh = s.type === "ttt" ? 3 : 6,
@@ -1253,6 +1306,11 @@ el.addEventListener("submit", e => {
 	let f = Object.fromEntries(new FormData(e.target));
 	if (e.target.id === "chat-form") {
 		sendChat(e.target);
+		return;
+	}
+	if (e.target.id === "snake-note") {
+		document.activeElement?.blur();
+		act(() => submitSnakeNote(String(f.note || "").trim() || "(dilewati)"));
 		return;
 	}
 	if (e.target.id === "game-answer") {
@@ -1556,6 +1614,7 @@ el.addEventListener("click", e => {
 				lastActivity: serverTimestamp()
 			};
 			if (z.version && banks[z.type]) Object.assign(fields, await selectQuestions(x, z, p));
+			if (z.type === "snake") fields.board = initialBoard();
 			let patch = Object.fromEntries(Object.entries(fields).map(([k, v]) => [`sessions/${x}/${k}`, v]));
 			for (let u of ids(z))
 				if (z.members[u] === "invited") {
@@ -1568,6 +1627,11 @@ el.addEventListener("click", e => {
 		}
 		if (a === "finish") {
 			await finishGame(x, sessions[x]);
+			return;
+		}
+		if (a === "snakeRoll" || a === "snakeMove" || a === "snakeSkip") {
+			if (a === "snakeSkip") await submitSnakeNote("(dilewati)");
+			else await snakeAction(a === "snakeRoll" ? "roll" : "move");
 			return;
 		}
 		if (a === "next") {

@@ -9,7 +9,7 @@ Database lama **tidak perlu dihapus atau diimpor ulang**. Gunakan project Fireba
 1. Ekspor seluruh Realtime Database sebagai JSON dari Firebase Console. Simpan juga salinan Rules yang aktif. Arsip cadangan ini bersifat privat.
 2. Simpan salinan `assets/config.js` dari repository Anda saat ini. File itu sengaja tidak ada di ZIP terlampir. Jangan menggantinya dengan contoh atau menghapusnya saat menyalin ZIP.
 3. Buka isi folder `off-duty/` dari ZIP dan salin ke root repository `xsptr/off-duty`. Pulihkan atau pertahankan `assets/config.js` aktif di folder `assets/`.
-4. Jalankan `node tools/test-core.mjs` bila Node.js tersedia. Ini memeriksa logika dan bank pertanyaan, bukan izin Firebase.
+4. Jalankan `node tools/test-core.mjs` dan `node tools/test-snake-rules.mjs` bila Node.js tersedia. Yang kedua memeriksa ekspresi Rules secara lokal, bukan menggantikan compiler atau Emulator Firebase.
 5. Sebelum produksi, uji `database.rules.json` pada Firebase Emulator atau project Spark uji dengan dua akun. Uji undangan, jawaban dua pemain, teks Sambung Cerita, hasil, statistik sekali saja, akses pemain ketiga ditolak, Rules untuk data lama, serta clear chat/notifikasi. Uji layout pada iPhone 11 Safari. Rules belum dikompilasi atau diuji terhadap Firebase aktif di lingkungan pembuatan ZIP.
 
 ## Urutan rilis
@@ -31,3 +31,9 @@ Database lama **tidak perlu dihapus atau diimpor ulang**. Gunakan project Fireba
 ## Batasan operasional
 
 Tetap menggunakan Firebase Spark tanpa Cloud Functions. Pembersihan sesi dan pesan lama dijalankan saat klien yang berwenang online, sehingga tidak ada jaminan penghapusan tepat pada detik kedaluwarsa. Game lama tetap dapat dibuka selama sesi belum kedaluwarsa, tetapi tidak dapat dibuat atau di-rematch. `assets/config.js` serta kode undangan privat tidak disertakan dalam ZIP.
+
+## Penambahan Ular Tangga Mini
+
+Pembaruan ini menambah `assets/snake.js` serta mengubah `assets/app.js`, `assets/content.js`, `assets/new-games.js`, `assets/results.js`, `assets/style.css`, `database.rules.json`, dan `tools/test-core.mjs`. Publikasikan Rules yang baru sebelum mendorong kode situs. Aturan `board` membatasi giliran, rentang dadu, perpindahan ular/tangga, dan panjang jawaban. **Dadu dihasilkan klien**; pemilik browser dapat memanipulasi hasil acaknya. Ini adalah permainan kasual, bukan hasil undian tepercaya.
+
+Sebelum produksi, uji dengan dua akun pada Emulator atau project uji: kedua layar melihat lemparan yang sama, klik Jalan memindahkan pion sekali, pemain lain ditolak saat bukan gilirannya, ular/tangga berakhir di tujuan yang benar, pertanyaan dapat dijawab/dilewati, dan petak 30 mengarsipkan hasil serta menambah statistik satu kali. Uji juga sesi lama dan layar iPhone 11 Safari. Pemeriksaan lokal belum menjalankan compiler Firebase Rules atau dua akun aktif.
