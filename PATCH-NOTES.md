@@ -1,18 +1,22 @@
-# Clear chat update for On Duty, Off Topic V1.2
+# Kotoba Kissa — update for On Duty, Off Topic
 
-This package contains only `assets/app.js` and `database.rules.json` from the V1.2 release candidate, plus these instructions. It leaves `assets/content.js` and `assets/config.js` untouched. If you have changed `assets/app.js` or `database.rules.json` locally since the release candidate, merge this patch rather than blindly overwriting your changes.
+This package continues the December 10 game and greeting updates. Copy its files over the existing `off-duty` repository while keeping your existing `assets/config.js` intact. This package intentionally does not contain that file.
 
-## Behavior
+## New game
 
-- In Chat, **Clear chat for both players** requires confirmation.
-- It deletes the entire `chats/<smaller UID>/<larger UID>` node from Firebase Realtime Database, immediately removing all messages for both participants. This cannot be undone from the app. New messages can be sent afterward.
-- Only an authenticated active member who participates in that pair can delete it. The new `.write` rule on the pair allows **deletion only**, not arbitrary replacement. Existing per-message writes and the 8-hour expiry continue working.
-- Other nodes, including notifications containing message metadata but no message body, remain subject to their own retention and cleanup policy. Private notes under `inbox` are distinct from chat and are not deleted.
-- Clearing requires an active connection; failure is shown in the conversation.
+- Kotoba Kissa supports exactly two authenticated players, with 5, 10, 15, or 20 rounds. It appears in the game lobby and random game wheel.
+- The initial bank contains 41 adjective entries from the attached Irodori A1 study material, presented in hiragana and romaji without kanji.
+- Each player selects one of four Indonesian meanings. Answers appear together after both submit. A correct answer gives 10 points; regular final results, head-to-head and permanent statistics apply.
+- Romaji can be revealed before answering. A short context note is shown after both submit for words such as `さむい` and `つめたい`.
+- Both players see the same question order and choices. The session snapshots its questions when the host starts, so later edits to the word bank do not change an active game.
+- Kotoba Bank allows any active member to add words in hiragana or katakana, romaji, Indonesian meaning, and an optional note. Only the author can delete their additions. New words enter subsequent sessions and the per-pair anti-repeat selection. Existing question data and account records are unchanged.
 
-## Deployment
+## Publish
 
-1. Back up your current Firebase Rules and export the database JSON. Back up current `assets/app.js` before copying this package.
-2. Test the supplied rules in a separate Spark project or Firebase Emulator. Test A↔B chat; have B clear; check both screens and the `chats/A/B` node; test new messages after clearing. Test a third member's attempt to read or delete that pair and ensure it is denied. Also test normal send and automatic expiry cleanup.
-3. Copy `assets/app.js` into the repository, retaining any custom edits you previously made to this file. Copy `database.rules.json` into the repository. Your current `content.js` and Firebase configuration stay as they are.
-4. Publish the tested new database Rules in Firebase Console. The Rules file in GitHub alone does not update live permissions. Then commit/push the app update. Test both logged-in accounts again on the published website.
+1. Back up the current repository and export Firebase Realtime Database data and rules.
+2. Copy these files into the current GitHub repository, retaining your existing `assets/config.js`.
+3. Publish `database.rules.json` in Firebase Console → Realtime Database → Rules. Copying the file to GitHub alone does not change the active rules.
+4. Commit and push the site files. The new `index.html` cache version loads the updated app and styles on mobile.
+5. With two accounts, add a sample word, start Kotoba Kissa, answer differently, verify both players see the same correct answer and final score; delete the sample word and confirm an already active session remains playable.
+
+No existing Firebase data needs to be deleted. Firebase Spark and the current Firebase Auth setup remain in use; Cloud Functions are not required.

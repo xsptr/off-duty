@@ -1,5 +1,5 @@
 // Private aggregates plus a short-lived receipt queue. No answer values are retained here.
-import { outcome, roundGames } from "./results.js";
+import { outcome, roundGames } from "./results.js?v=20261210-5";
 import { accepted } from "./engine.js";
 export const wibDay = t => new Date(Number(t) + 7 * 3600000).toISOString().slice(0, 10);
 export const counters = () => ({

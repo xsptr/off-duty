@@ -1,7 +1,7 @@
 import { accepted, bingoLines, boardState } from "./engine.js";
-import { trivia, banks } from "./content.js";
-import { gentleGames } from "./new-games.js";
-export const roundGames = ["guess", "choice", "rps", "vote", "trivia", ...gentleGames];
+import { trivia, banks } from "./content.js?v=20261210-5";
+import { gentleGames } from "./new-games.js?v=20261210-5";
+export const roundGames = ["guess", "choice", "rps", "vote", "trivia", "kotoba", ...gentleGames];
 const legacyLengths = { guess: 8, choice: 20, vote: 8, trivia: 10, quest: 12 };
 export function questionIndex(s, r) {
 	return s.questionIds?.[r] ?? r % (legacyLengths[s.type] || 1);
@@ -69,7 +69,7 @@ export function calculate(s, rounds = {}) {
 				matches++;
 				win = p;
 			}
-			if (s.type === "trivia") win = p.filter((u, i) => v[i] === questionAt(s, r)?.[2]);
+			if (s.type === "trivia" || s.type === "kotoba") win = p.filter((u, i) => v[i] === questionAt(s, r)?.[2]);
 			if (s.type === "vote") for (const x of v) if (p[x]) metrics[p[x]]++;
 			for (const u of win) {
 				metrics[u]++;

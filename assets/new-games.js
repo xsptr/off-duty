@@ -35,5 +35,5 @@ export const newBanks = {
 	fill: ["Kalau kita punya satu hari bebas, hal pertama yang kulakukan adalah ___.", "Pesan paling random yang ingin kukirim hari ini: ___.", "Nama tim kita seharusnya ___.", "Kalau mood hari ini jadi makanan, namanya ___.", "Rencana paling masuk akal saat bosan adalah ___.", "Hadiah kecil yang paling tidak terduga: ___.", "Kalau kita tersesat, kamu pasti akan ___.", "Judul film tentang obrolan kita: ___.", "Satu kebiasaan yang paling mudah dikenali dariku: ___.", "Alasan telat membalas yang paling kreatif: ___.", "Tempat paling pas untuk menghabiskan satu jam: ___.", "Kalimat pembuka cerita absurd kita: ___."]
 };
 export const newCategories = Object.fromEntries(Object.entries(newBanks).map(([k, a]) => [k, a.map(() => k === "reply" ? "flirty" : "casual")]));
-export const playableGames = ["guess", "choice", "rps", "vote", "trivia", "story", "sync", "radar", "plan", "reply", "fill", "snake"];
+export const playableGames = ["guess", "choice", "rps", "vote", "trivia", "story", "sync", "radar", "plan", "reply", "fill", "snake", "kotoba"];
 export const gentleGames = ["story", "sync", "radar", "plan", "reply", "fill"];

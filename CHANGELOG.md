@@ -1,3 +1,10 @@
+# Kotoba Kissa update — 2026-12-10
+
+- Added the two-player Kotoba Kissa quiz with 41 kana vocabulary items and real-time answer reveal.
+- Added a shared word bank with owner-controlled removal and session snapshots for added words.
+- Added kotoba to per-pair anti-repeat selection, competitive results, statistics and the random game wheel.
+- Extended Firebase Realtime Database rules for the new game, answer type and editable vocabulary bank.
+
 # Changelog
 
 ## V1.2 Competitive Edition — 29 November 2026

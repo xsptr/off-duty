@@ -1,9 +1,11 @@
-import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js";
-import { playableGames, gentleGames } from "./new-games.js";
+import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js?v=20261210-5";
+import { playableGames, gentleGames } from "./new-games.js?v=20261210-5";
 import { wheelCandidates, chooseWheel, wheelAngle } from "./game-wheel.js";
+import { greetingFor } from "./greeting.js";
+import { kotobaBase, kanaOnly, kotobaPool, kotobaFields } from "./kotoba.js";
 import { ladders, snakes, prompts, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js";
-import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js";
-import { modesFor, poolFor, choosePool, selectionFields, customData, customLabel } from "./questions.js";
+import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-5";
+import { modesFor, poolFor, choosePool, selectionFields, customData, customLabel } from "./questions.js?v=20261210-5";
 import { firebaseConfig, avatars, statuses } from "./config.js";
 import {
 	games,
@@ -17,7 +19,7 @@ import {
 	banks,
 	modeLabels,
 	instructions
-} from "./content.js";
+} from "./content.js?v=20261210-5";
 import { list, ids, accepted, bingoLines, shuffled, boardState } from "./engine.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
@@ -84,6 +86,7 @@ let stats = {},
 	leaderboard = {},
 	customMine = {},
 	customCommunity = {},
+	customKotoba = {},
 	drafts = {},
 	alerts = {},
 	prefs = { sound: false, quiet: false },
@@ -101,7 +104,9 @@ let stats = {},
 	wheelResult = "",
 	wheelSpinning = false,
 	wheelRotation = 0,
-	wheelTimer = null;
+	wheelTimer = null,
+	kotobaHint = "",
+	homeGreeting = "";
 const DAY = 86400000;
 const defaultPrefs = {
 	sound: false,
@@ -334,7 +339,7 @@ function roundLabel(s, r, v) {
 	if (s.type === "plan" || s.type === "reply") return q?.[v + 1];
 	if (s.type === "rps") return ["✊ Rock", "✋ Paper", "✌️ Scissors"][v];
 	if (s.type === "vote") return name(accepted(s)[v]);
-	if (s.type === "trivia") return q?.[1]?.[v];
+	if (s.type === "trivia" || s.type === "kotoba") return q?.[1]?.[v];
 	if (s.type === "guess") return q?.[v + 1];
 	return q?.[v];
 }
@@ -361,7 +366,7 @@ function resultView(id, s) {
 								? "A draw."
 								: "Joint winners: " + w.map(name).join(", ");
 	let rank = [...p].sort((a, b) => (s.type === "vote" ? z.metrics[b] - z.metrics[a] : z.points[b] - z.points[a])),
-		hero = `<div class="hero result-hero ${w.includes(uid) && w.length === 1 ? "victory" : w.length === 1 ? "defeat" : "draw"}"><div class="eyebrow">Final results · ${esc(games[s.type].name)}</div><div class="result-icon">${w.length === 1 ? "🏆" : s.type === "choice" ? "💬" : s.type === "quest" ? "🧭" : "✨"}</div><h1>${esc(title)}</h1>${s.type === "choice" ? `<p>${z.matches}/${z.played} matching rounds · ${z.played ? Math.round((z.matches / z.played) * 100) : 0}% in sync</p>` : gentleGames.includes(s.type) ? `<p>${z.played} bagian${s.type === "story" ? " cerita" : " · " + z.matches + " jawaban dekat atau sama"}</p>` : ""}${gentleGames.includes(s.type) ? `<p>${p.map(u => esc(name(u))).join(" & ")}</p>` : rank.map(u => `<div class="result-row"><span>${esc(face(u))} ${esc(name(u))}${w.includes(u) ? " ★" : ""}</span><strong>${z.points[u]} pts</strong><small>${s.type === "rps" ? z.metrics[u] + " round wins" : s.type === "vote" ? z.metrics[u] + " votes" : s.type === "guess" || s.type === "trivia" ? z.metrics[u] + " correct" : s.type === "bingo" ? z.metrics[u] + " lines" : s.type === "quest" ? z.metrics[u] + " missions" : ""}</small></div>`).join("")}</div>`;
+			hero = `<div class="hero result-hero ${w.includes(uid) && w.length === 1 ? "victory" : w.length === 1 ? "defeat" : "draw"}"><div class="eyebrow">Final results · ${esc(games[s.type].name)}</div><div class="result-icon">${w.length === 1 ? "🏆" : s.type === "choice" ? "💬" : s.type === "quest" ? "🧭" : "✨"}</div><h1>${esc(title)}</h1>${s.type === "choice" ? `<p>${z.matches}/${z.played} matching rounds · ${z.played ? Math.round((z.matches / z.played) * 100) : 0}% in sync</p>` : gentleGames.includes(s.type) ? `<p>${z.played} bagian${s.type === "story" ? " cerita" : " · " + z.matches + " jawaban dekat atau sama"}</p>` : ""}${gentleGames.includes(s.type) ? `<p>${p.map(u => esc(name(u))).join(" & ")}</p>` : rank.map(u => `<div class="result-row"><span>${esc(face(u))} ${esc(name(u))}${w.includes(u) ? " ★" : ""}</span><strong>${z.points[u]} pts</strong><small>${s.type === "rps" ? z.metrics[u] + " round wins" : s.type === "vote" ? z.metrics[u] + " votes" : s.type === "guess" || s.type === "trivia" || s.type === "kotoba" ? z.metrics[u] + " correct" : s.type === "bingo" ? z.metrics[u] + " lines" : s.type === "quest" ? z.metrics[u] + " missions" : ""}</small></div>`).join("")}</div>`;
 	if (["ttt", "connect"].includes(s.type)) {
 		let n = s.type === "ttt" ? 3 : 7,
 			b = boardState(s.moves, p, n, n === 3 ? 3 : 6, n === 3 ? 3 : 4);
@@ -374,7 +379,7 @@ function resultView(id, s) {
 		.map(([r, b]) => {
 			let q = questionAt(s, +r);
 			return card(
-				`<b>${gentleGames.includes(s.type) ? "Bagian" : "Round"} ${Number(r) + 1}</b>${q && s.type !== "choice" && !(s.type === "story" && Number(r)) ? `<p>${esc(typeof q === "string" ? q : q[0])}</p>` : ""}<p>${p.map((u, i) => ({u, i})).filter(({u}) => s.type !== "story" || u === p[Number(r) % 2]).map(({u,i}) => esc(name(u)) + ": " + esc(roundLabel(s, +r, b.values[i]) ?? "—")).join(" · ")}</p>${s.type === "trivia" ? `<small>Correct: ${esc(q?.[1]?.[q?.[2]])}</small>` : ""}<small>${
+				`<b>${gentleGames.includes(s.type) ? "Bagian" : "Round"} ${Number(r) + 1}</b>${q && s.type !== "choice" && !(s.type === "story" && Number(r)) ? `<p>${esc(typeof q === "string" ? q : q[0])}</p>` : ""}<p>${p.map((u, i) => ({u, i})).filter(({u}) => s.type !== "story" || u === p[Number(r) % 2]).map(({u,i}) => esc(name(u)) + ": " + esc(roundLabel(s, +r, b.values[i]) ?? "—")).join(" · ")}</p>${s.type === "trivia" || s.type === "kotoba" ? `<small>Correct: ${esc(q?.[1]?.[q?.[2]])}${s.type === "kotoba" ? " · " + esc(q?.[3]) : ""}</small>` : ""}<small>${
 					Object.values(b.winners || {})
 						.map(name)
 						.map(esc)
@@ -443,6 +448,22 @@ function currentCustom() {
 	return list(collection).map(([id, q]) => ({ ...q, id }));
 }
 async function selectQuestions(id, s, p) {
+	if (s.type === "kotoba") {
+		const pool = kotobaPool(customKotoba);
+		const count = Math.min(s.requestedRounds || 5, pool.length);
+		let picked = choosePool(pool, count, id).picked;
+		if (p.length === 2) {
+			const path = "questionUsage/" + [...p].sort().join("/") + "/kotoba";
+			const tx = await runTransaction(R(path), old => {
+				const choice = choosePool(pool, count, id, old || {});
+				return { used: choice.used, last: choice.picked.map(q => q.key), reservation: id };
+			}, { applyLocally: false });
+			if (!tx.committed) throw Error("Kotoba tidak berhasil dipesan.");
+			picked = Object.values(tx.snapshot.val().last || {}).map(key => pool.find(q => q.key === key));
+			if (picked.length !== count || picked.some(q => !q)) throw Error("Kotoba pilihan tidak tersedia.");
+		}
+		return kotobaFields(picked, pool, id);
+	}
 	let pool = poolFor(s.type, s.mode || "mixed", Object.values(s.customCandidates || {}));
 	let count = Math.min(s.requestedRounds || 10, pool.length);
 	if (!count) throw Error("No questions in this category.");
@@ -474,6 +495,7 @@ function applyFields(obj, fields) {
 	return obj;
 }
 function questionSettings() {
+	if (chosenGame === "kotoba") return card(`<h3>Kotoba Kissa</h3><p>${kotobaBase.length + Object.keys(customKotoba).length} kata tersedia · hiragana dan romaji, tanpa kanji.</p><p>Ronde: ${roundCount}</p><div class="options">${[5, 10, 15, 20].map(n => btn(String(n), "roundCount", n, roundCount === n ? "" : "secondary")).join("")}</div>${btn("Lihat / tambah kotoba", "nav", "kotobaBank", "secondary full")}`);
 	let ms = modesFor(chosenGame);
 	if (!ms.length) return "";
 	let n =
@@ -706,6 +728,7 @@ const stop = () => {
 	wheelSpinning = false;
 	wheelResult = "";
 	wheelRotation = 0;
+	homeGreeting = "";
 	stats = {};
 	statsReady = false;
 	pendingStats = {};
@@ -804,6 +827,10 @@ async function join(user) {
 		customCommunity = v || {};
 		render();
 	});
+	watch("kotobaWords", v => {
+		customKotoba = v || {};
+		render();
+	});
 	watch("notifications/" + uid, alertUpdate);
 	watch("notificationPreferences/" + uid, v => {
 		prefs = { ...defaultPrefs, ...v };
@@ -825,11 +852,13 @@ async function join(user) {
 	watch(".info/serverTimeOffset", v => {
 		serverOffset = Number(v) || 0;
 		clockReady = true;
+		if (screen === "home") render();
 		drawChat();
 		cleanChats();
 		maintenance();
 	});
 	chatTimer = setInterval(() => {
+		if (screen === "home" && homeGreeting !== greetingFor(serverNow())) render();
 		drawChat();
 		cleanChats();
 		maintenance();
@@ -975,7 +1004,8 @@ function render() {
 	if (notice) html += `<div class="notice">${esc(notice)}</div>`;
 	if (error) html += `<p class="error">${esc(error)}</p>`;
 	if (screen === "home") {
-		html += `<div class="hero">${heading("Questionable productivity club", `Who's gabut today?`, `Welcome, ${name(uid)}.`)}<div class="row between"><span>Responsibility: active.</span><span style="font-size:40px">🐱</span></div></div><h2>The usual suspects.</h2><div class="grid">${list(
+		homeGreeting = greetingFor(serverNow());
+		html += `<div class="hero">${heading("Questionable productivity club", `${homeGreeting}, ${name(uid)}!`)}<div class="row between"><span>Responsibility: active.</span><span style="font-size:40px">🐱</span></div></div><h2>The usual suspects.</h2><div class="grid">${list(
 			people
 		)
 			.map(([u, p]) =>
@@ -1019,6 +1049,14 @@ function render() {
 			btn("Back", "nav", "games", "secondary full");
 	}
 	if (screen === "questions") html += questionLab();
+	if (screen === "kotobaBank") {
+		html += heading("Kotoba Kissa", "Bank kotoba.", "Materi Irodori A1 · hiragana tanpa kanji") +
+			btn("← Kembali ke undangan", "nav", "invite", "secondary full") +
+			card(`<h3>Tambah kotoba</h3><form id="kotoba-form"><label>Hiragana / katakana</label><input name="jp" maxlength="40" required placeholder="うれしい"><label>Romaji</label><input name="romaji" maxlength="60" required placeholder="ureshii"><label>Arti Indonesia</label><input name="meaning" maxlength="80" required placeholder="senang"><label>Catatan (opsional)</label><input name="note" maxlength="120" placeholder="Misalnya: untuk perasaan"><button class="full">Simpan kotoba</button></form>`) +
+			`<p class="muted">${kotobaBase.length} kata materi · ${Object.keys(customKotoba).length} kata tambahan. Kata baru akan digunakan mulai sesi berikutnya.</p>` +
+			kotobaBase.map(w => card(`<b>${esc(w[0])}</b> · ${esc(w[1])}<p>${esc(w[2])}</p>`)).join("") +
+			list(customKotoba).map(([id,w]) => card(`<b>${esc(w.jp)}</b> · ${esc(w.romaji)}<p>${esc(w.meaning)}</p>${w.owner === uid ? btn("Hapus", "deleteKotoba", id) : ""}`)).join("");
+	}
 	if (screen === "play") {
 		let s = sessions[gameId];
 		html += btn("← Games", "nav", "games");
@@ -1287,7 +1325,13 @@ function playView(id, s) {
 		h += `<p class="muted">${Object.keys(a.ready || {}).length}/2 siap · tanpa timer.</p>`;
 		return h;
 	}
-	if (s.type === "guess") {
+	if (s.type === "kotoba") {
+		let x = questionAt(s, r);
+		if (!Array.isArray(x) || !Array.isArray(x[1])) return h + card("Kotoba sesi belum siap. Coba buka kembali sesi.");
+		q = x[0];
+		opts = x[1];
+		h += `<div class="kotoba-prompt"><span class="eyebrow">ことば · Apa artinya?</span><div class="kotoba-jp">${esc(q)}</div><div class="muted">${kotobaHint === id + ":" + r || a.all ? esc(x[3]) : btn("Lihat romaji", "kotobaHint", "", "secondary")}</div></div>`;
+	} else if (s.type === "guess") {
 		let x = questionAt(s, r);
 		q = x[0];
 		opts = x.slice(1);
@@ -1306,10 +1350,10 @@ function playView(id, s) {
 		q = x[0];
 		opts = x[1];
 	}
-	h += `<div class="eyebrow">Round ${r + 1} / ${s.total}</div><h2>${esc(q)}</h2>`;
+	h += `<div class="eyebrow">Round ${r + 1} / ${s.total}</div>${s.type === "kotoba" ? "" : `<h2>${esc(q)}</h2>`}`;
 	if (a.all) {
 		h += p.map(u => card(`<b>${esc(name(u))}</b><p>${esc(opts[a.all[u]?.value] ?? "Skipped")}</p>`)).join("");
-		if (s.type === "trivia") h += card("Correct: " + esc(opts[questionAt(s, r)[2]]));
+		if (s.type === "trivia" || s.type === "kotoba") h += card(`${s.type === "kotoba" ? "Arti: " : "Correct: "}${esc(opts[questionAt(s, r)[2]])}${s.type === "kotoba" && questionAt(s,r)[4] ? `<p>${esc(questionAt(s,r)[4])}</p>` : ""}`);
 		if (s.type === "guess" || s.type === "choice")
 			h += card(
 				p.every(u => a.all[u]?.value >= 0) && new Set(p.map(u => a.all[u]?.value)).size === 1
@@ -1326,7 +1370,7 @@ function playView(id, s) {
 	} else if (a.mine !== null && a.mine !== undefined) {
 		h += card("<h2>Answer locked.</h2><p>Waiting for the other humans.</p>");
 	} else {
-		h += `<div class="options">${opts.map((o, i) => btn(o, "answer", i)).join("")}${s.type === "rps" ? "" : btn("Skip question", "answer", -1)}</div>`;
+		h += `<div class="options ${s.type === "kotoba" ? "kotoba-options" : ""}">${opts.map((o, i) => btn(o, "answer", i)).join("")}${s.type === "rps" || s.type === "kotoba" ? "" : btn("Skip question", "answer", -1)}</div>`;
 	}
 	h += `<p class="muted">${Object.keys(a.ready || {}).length}/${p.length} answered. No timer.</p>`;
 	return h;
@@ -1366,6 +1410,18 @@ el.addEventListener("submit", e => {
 			let patch = { [`answers/${gameId}/${r}/${uid}`]: { value }, [`ready/${gameId}/${r}/${uid}`]: true, [`sessions/${gameId}/lastActivity`]: serverTimestamp() };
 			for (let u of accepted(s).filter(u => u !== uid)) alertPatch(u, "answered", gameId, patch, "answer_" + gameId + "_" + r + "_" + uid);
 			await update(R(), patch);
+		});
+		return;
+	}
+	if (e.target.id === "kotoba-form") {
+		act(async () => {
+			const jp = String(f.jp || "").trim(), romaji = String(f.romaji || "").trim(), meaning = String(f.meaning || "").trim(), note = String(f.note || "").trim();
+			if (!kanaOnly(jp) || jp.length > 40 || !romaji || romaji.length > 60 || !meaning || meaning.length > 80 || note.length > 120) throw Error("Isi kotoba dengan hiragana/katakana, romaji, dan arti yang valid.");
+			if (kotobaPool(customKotoba).some(q => q.data[0] === jp)) throw Error("Kotoba ini sudah ada di bank.");
+			const id = push(R("kotobaWords")).key;
+			await set(R("kotobaWords/" + id), { jp, romaji, meaning, note, owner: uid });
+			notice = "Kotoba ditambahkan untuk sesi baru.";
+			e.target.reset();
 		});
 		return;
 	}
@@ -1592,6 +1648,11 @@ el.addEventListener("click", e => {
 		render();
 		return;
 	}
+	if (a === "kotobaHint") {
+		kotobaHint = gameId + ":" + (sessions[gameId]?.round || 0);
+		render();
+		return;
+	}
 	if (a === "nudge") {
 		gameId = x;
 		screen = "nudge";
@@ -1600,6 +1661,11 @@ el.addEventListener("click", e => {
 	}
 	act(async () => {
 		let s = sessions[gameId];
+		if (a === "deleteKotoba") {
+			if (customKotoba[x]?.owner !== uid) throw Error("Hanya pembuat kata yang dapat menghapusnya.");
+			await set(R("kotobaWords/" + x), null);
+			return;
+		}
 		if (a === "deleteQuestion") {
 			let [v, id] = x.split(":");
 			if (v === "session") delete drafts[id];
@@ -1671,6 +1737,7 @@ el.addEventListener("click", e => {
 					throw Error("No questions in this category.");
 				if (!selected.length) applyFields(obj, await selectQuestions(id, obj, [uid]));
 			}
+			if (chosenGame === "kotoba") obj.requestedRounds = roundCount;
 			if (rematchOf) obj.rematchOf = rematchOf;
 			let patch = { ["sessions/" + id]: obj };
 			Object.keys(members).forEach(u => {
@@ -1705,7 +1772,7 @@ el.addEventListener("click", e => {
 				roster: Object.fromEntries(p.map((u, i) => [i, u])),
 				lastActivity: serverTimestamp()
 			};
-			if (z.version && banks[z.type]) Object.assign(fields, await selectQuestions(x, z, p));
+			if (z.version && (banks[z.type] || z.type === "kotoba")) Object.assign(fields, await selectQuestions(x, z, p));
 			if (z.type === "snake") fields.board = initialBoard();
 			let patch = Object.fromEntries(Object.entries(fields).map(([k, v]) => [`sessions/${x}/${k}`, v]));
 			for (let u of ids(z))
@@ -1762,6 +1829,7 @@ el.addEventListener("click", e => {
 			return;
 		}
 		if (a === "answer") {
+			if (s.type === "kotoba" && (!Number.isInteger(Number(x)) || Number(x) < 0 || Number(x) > 3)) throw Error("Pilih salah satu arti kotoba.");
 			if (gentleGames.includes(s.type) && ["story", "sync", "fill"].includes(s.type) && Number(x) !== -1) throw Error("Gunakan formulir jawaban.");
 			if (s.type === "story" && accepted(s)[(s.round || 0) % 2] === uid) throw Error("Giliranmu menulis kalimat.");
 			let r = s.round || 0,
