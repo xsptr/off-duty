@@ -9,3 +9,11 @@
 - Release review fixes: retained permanent receipt IDs for duplicate prevention; populated all-time head-to-head recent results; kept unqueued finished sessions visible; added fallback expiration of V1.1 inactive sessions; enabled tappable notifications and compact result styling; added achievement notification records; added logic and bank tests.
 - Rules JSON structure and expressions were inspected locally; Firebase Rules compiler, end-to-end concurrency, live project and physical Safari tests were unavailable. Follow migration gates before publishing Rules or application to production.
 - Question Lab now awards the Author achievement for saved personal/community questions and keeps its notification in the in-app center.
+
+## Pembaruan game berdua — 10 Desember 2026
+
+- Menambah Sambung Cerita, Satu Frekuensi, Radar Kebiasaan, Rencana Dadakan, Rayu atau Mengelak, dan Isi Titik-Titik. Semuanya memerlukan tepat dua pemain, tanpa pemenang atau poin kompetitif.
+- Mengeluarkan PJTU Bingo, Connect Four, Tic Tac Toe, dan Side Quest dari menu pembuatan sesi. Sesi, hasil, dan statistik yang sudah ada tetap dibaca.
+- Menambah bank prompt terpisah, pemilihan tanpa pengulangan untuk pasangan, izin jawaban teks yang dibatasi panjangnya, dan ringkasan hasil.
+- Mempertahankan bank 1.050 entri beserta indeks lama, Auth, Rules untuk sesi lama, obrolan, notifikasi, dan statistik permanen.
+- Memperluas pengujian inti menjadi 15 tipe game termasuk tipe warisan. Pengujian Rules Firebase langsung dan Safari fisik tetap perlu dilakukan sebelum rilis produksi.

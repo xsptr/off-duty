@@ -1,26 +1,33 @@
-# Migration and deployment — V1.1 → V1.2
+# Migrasi dan publikasi — edisi game berdua
 
-## 1. Preserve the live state
+## Pertahankan database dan akun
 
-1. On your computer run `git pull --ff-only` in `xsptr/off-duty`, then compare the current `main` files with this ZIP. If `main` differs from the supplied V1.1 snapshot, reconcile those changes before copying the ZIP. The deployed repository could not be inspected from this workspace.
-2. In Firebase Console export a JSON backup of the **entire existing Realtime Database**. Save the current Rules to a separate backup file. Keep these backups private. Do not import the provided rules as data.
-3. Copy your currently deployed `assets/config.js` to a safe place. This ZIP has placeholders. Retain the same Firebase project, Auth users, database and inviteCodes. Never import an empty database over production.
+Database lama **tidak perlu dihapus atau diimpor ulang**. Gunakan project Firebase, akun Authentication, URL Realtime Database, dan `assets/config.js` yang sedang dipakai. Empat game yang ditarik dari menu tetap ada di hasil dan statistik lama; data lama tidak dihapus oleh pembaruan ini. Enam game baru memakai sesi, jawaban, notifikasi, statistik, dan riwayat pertanyaan yang sama. Statistik permanen tidak direset.
 
-## 2. Verify safely
+## Persiapan
 
-1. Set up a separate Firebase Spark **test project** with Email/Password Auth and Realtime Database. Configure a local copy of `assets/config.js` for the test project and publish `database.rules.json` **only there**. Restore test fixtures with distinct test users/invites; do not upload real users' private notes/chats without permission.
-2. Install Firebase CLI in your own environment if you wish to run the Local Emulator Suite. The rules file is supplied for emulator testing; there is no CLI or Rules emulator in this ZIP. Firebase documentation: https://firebase.google.com/docs/rules/emulator-setup and https://firebase.google.com/docs/rules/unit-tests. The automated local checks (`node tools/test-core.mjs`) are logic tests, not Rules tests.
-3. Test two new registrations, reused/expired invitation rejection, login with an existing test account, unauthorized Auth-only user denial, and third-party session/answer/chat/inbox/statistics reads. Test both concurrent browser profiles on all nine games, tied results, five RPS rounds, group Trivia/Most Likely To, solo Side Quest and chat expiry.
-4. Test notifications (read/unread, quiet mode, reconnect without old toast), duplicate completion across devices, scoreboard only once, 24-hour expiry, 7-day abandonment and recovery of a V1.1 finished session. Confirm test-project Rules show no `PERMISSION_DENIED` for valid writes. Test on physical iPhone 11 Safari, including keyboard, safe area, scrolling, reconnect and game board tap targets.
-5. If a rule rejects a valid write or any result increments twice, **stop** and retain the live V1.1 application and rules. Do not deploy the proposed rules partially.
+1. Ekspor seluruh Realtime Database sebagai JSON dari Firebase Console. Simpan juga salinan Rules yang aktif. Arsip cadangan ini bersifat privat.
+2. Simpan salinan `assets/config.js` dari repository Anda saat ini. File itu sengaja tidak ada di ZIP terlampir. Jangan menggantinya dengan contoh atau menghapusnya saat menyalin ZIP.
+3. Buka isi folder `off-duty/` dari ZIP dan salin ke root repository `xsptr/off-duty`. Pulihkan atau pertahankan `assets/config.js` aktif di folder `assets/`.
+4. Jalankan `node tools/test-core.mjs` bila Node.js tersedia. Ini memeriksa logika dan bank pertanyaan, bukan izin Firebase.
+5. Sebelum produksi, uji `database.rules.json` pada Firebase Emulator atau project Spark uji dengan dua akun. Uji undangan, jawaban dua pemain, teks Sambung Cerita, hasil, statistik sekali saja, akses pemain ketiga ditolak, Rules untuk data lama, serta clear chat/notifikasi. Uji layout pada iPhone 11 Safari. Rules belum dikompilasi atau diuji terhadap Firebase aktif di lingkungan pembuatan ZIP.
 
-## 3. Publish after the checks pass
+## Urutan rilis
 
-1. Copy the ZIP contents to the repository **root** (`index.html`, `assets/`, `tools/`, `database.rules.json`, etc.), not an extra nested folder. Restore the existing `assets/config.js` and compare it to the current live config. Keep `invites-private.json` outside the repository.
-2. Stage only the intended files: `git add index.html assets tools README.md MIGRATION-DEPLOYMENT.md CHANGELOG.md database.rules.json .gitignore .nojekyll`; inspect `git diff --cached` and `git status`. Commit and push `main`. Pages is configured to publish `main / root`; expected URL: https://xsptr.github.io/off-duty/ . The ZIP is not deployed automatically.
-3. In the **same release window**, publish the validated V1.2 Rules in the existing RTDB. Rule changes do not migrate Auth users or erase existing nodes. Keep the V1.1 rules export and repo commit for rollback.
-4. Check existing-account login, a new game and an old finished game on two devices. Watch Console errors and failed database writes. For rollback, restore the prior Git commit and old Rules together; leave the database backup untouched unless you deliberately need a data restore.
+1. Publikasikan **Realtime Database Rules** dari `database.rules.json` ke project Firebase yang sama. Ini adalah Rules, **bukan JSON data**; jangan gunakan menu Import JSON database.
+2. Periksa Rules berhasil terbit; login dengan dua akun lama, buka sesi lama, dan coba satu permainan baru.
+3. Commit semua berkas aplikasi yang diubah, termasuk `assets/new-games.js`. Contoh pada terminal di root repository:
 
-## Data and lifecycle
+   ```bash
+   git add -A
+   git status
+   git commit -m "Add six casual two-player games and retire four games"
+   git push origin main
+   ```
 
-New nodes: `pendingStats`, `playerStats`, `leaderboard`, `questionUsage`, `customQuestions`, `notifications`, `notificationPreferences`, `nudgeCooldown`. Existing `members`, `profiles`, `inviteCodes`, `userSessions`, `sessions`, `answers`, `ready`, `inbox`, `chats`, `presence` remain in place. No data import or conversion is required. Registration retains the root-reference fix (`ref(db)`). Completed sessions and detailed answers expire after 24 hours **once stats are queued**. Legacy completed sessions without complete answers stay in place for manual review. Stats and question history persist. Cleanup depends on an online authorized client; an offline database is not physically pruned on a schedule.
+4. Pastikan Pages memakai branch `main`, folder `/ (root)`, dan buka <https://xsptr.github.io/off-duty/>. Muat ulang di kedua perangkat agar modul baru dan Rules selaras.
+5. Jika ada `PERMISSION_DENIED`, kembalikan Rules cadangan dan commit aplikasi sebelumnya sebagai satu pasangan. Jangan menghapus database.
+
+## Batasan operasional
+
+Tetap menggunakan Firebase Spark tanpa Cloud Functions. Pembersihan sesi dan pesan lama dijalankan saat klien yang berwenang online, sehingga tidak ada jaminan penghapusan tepat pada detik kedaluwarsa. Game lama tetap dapat dibuka selama sesi belum kedaluwarsa, tetapi tidak dapat dibuat atau di-rematch. `assets/config.js` serta kode undangan privat tidak disertakan dalam ZIP.

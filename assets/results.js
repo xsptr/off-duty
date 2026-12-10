@@ -1,6 +1,7 @@
 import { accepted, bingoLines, boardState } from "./engine.js";
 import { trivia, banks } from "./content.js";
-export const roundGames = ["guess", "choice", "rps", "vote", "trivia"];
+import { gentleGames } from "./new-games.js";
+export const roundGames = ["guess", "choice", "rps", "vote", "trivia", ...gentleGames];
 const legacyLengths = { guess: 8, choice: 20, vote: 8, trivia: 10, quest: 12 };
 export function questionIndex(s, r) {
 	return s.questionIds?.[r] ?? r % (legacyLengths[s.type] || 1);
@@ -44,6 +45,13 @@ export function calculate(s, rounds = {}) {
 			let v = p.map(u => a[u].value),
 				win = [];
 			played++;
+			if (gentleGames.includes(s.type)) {
+				if ((s.type === "sync" || s.type === "fill") && v.every(x => typeof x === "string" && x.trim()) && v[0].trim().toLocaleLowerCase() === v[1].trim().toLocaleLowerCase()) matches++;
+				if ((s.type === "plan" || s.type === "reply") && v[0] >= 0 && v[0] === v[1]) matches++;
+				if (s.type === "radar" && v.every(x => x >= 0) && Math.abs(v[0] - v[1]) <= 2) matches++;
+				breakdown.push({ values: v, winners: [] });
+				continue;
+			}
 			if (s.type === "rps") {
 				let d = (v[0] - v[1] + 3) % 3;
 				if (d) win = [p[d === 1 ? 0 : 1]];
@@ -61,12 +69,12 @@ export function calculate(s, rounds = {}) {
 			}
 			breakdown.push({ values: v, winners: win });
 		}
-	if (!["choice", "vote", "quest"].includes(s.type))
+	if (!["choice", "vote", "quest", ...gentleGames].includes(s.type))
 		winners = p.filter(u => points[u] === Math.max(...Object.values(points)));
 	return { points, metrics, winners, played, matches, breakdown };
 }
 export function outcome(result, u, type) {
-	if (["choice", "vote", "quest"].includes(type)) return "played";
+	if (["choice", "vote", "quest", ...gentleGames].includes(type)) return "played";
 	return result.winners.length === 1
 		? result.winners[0] === u
 			? "win"

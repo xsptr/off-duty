@@ -1,4 +1,5 @@
 import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js";
+import { playableGames, gentleGames } from "./new-games.js";
 import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js";
 import { modesFor, poolFor, choosePool, selectionFields, customData, customLabel } from "./questions.js";
 import { firebaseConfig, avatars, statuses } from "./config.js";
@@ -320,7 +321,10 @@ function maybeFinish(id, s) {
 }
 function roundLabel(s, r, v) {
 	if (v < 0) return "Skipped";
+	if (s.type === "story" || s.type === "sync" || s.type === "fill") return v;
 	let q = questionAt(s, r);
+	if (s.type === "radar") return v + "/10";
+	if (s.type === "plan" || s.type === "reply") return q?.[v + 1];
 	if (s.type === "rps") return ["✊ Rock", "✋ Paper", "✌️ Scissors"][v];
 	if (s.type === "vote") return name(accepted(s)[v]);
 	if (s.type === "trivia") return q?.[1]?.[v];
@@ -336,7 +340,9 @@ function resultView(id, s) {
 	let p = accepted(s),
 		w = Object.values(z.winners || {}),
 		title =
-			s.type === "choice"
+			gentleGames.includes(s.type)
+				? (s.type === "story" ? "Cerita kalian selesai." : "Momen berdua selesai.")
+				: s.type === "choice"
 				? "Same braincell?"
 				: s.type === "vote"
 					? "The people have spoken."
@@ -348,7 +354,7 @@ function resultView(id, s) {
 								? "A draw."
 								: "Joint winners: " + w.map(name).join(", ");
 	let rank = [...p].sort((a, b) => (s.type === "vote" ? z.metrics[b] - z.metrics[a] : z.points[b] - z.points[a])),
-		hero = `<div class="hero result-hero ${w.includes(uid) && w.length === 1 ? "victory" : w.length === 1 ? "defeat" : "draw"}"><div class="eyebrow">Final results · ${esc(games[s.type].name)}</div><div class="result-icon">${w.length === 1 ? "🏆" : s.type === "choice" ? "💬" : s.type === "quest" ? "🧭" : "✨"}</div><h1>${esc(title)}</h1>${s.type === "choice" ? `<p>${z.matches}/${z.played} matching rounds · ${z.played ? Math.round((z.matches / z.played) * 100) : 0}% in sync</p>` : ""}${rank.map(u => `<div class="result-row"><span>${esc(face(u))} ${esc(name(u))}${w.includes(u) ? " ★" : ""}</span><strong>${z.points[u]} pts</strong><small>${s.type === "rps" ? z.metrics[u] + " round wins" : s.type === "vote" ? z.metrics[u] + " votes" : s.type === "guess" || s.type === "trivia" ? z.metrics[u] + " correct" : s.type === "bingo" ? z.metrics[u] + " lines" : s.type === "quest" ? z.metrics[u] + " missions" : ""}</small></div>`).join("")}</div>`;
+		hero = `<div class="hero result-hero ${w.includes(uid) && w.length === 1 ? "victory" : w.length === 1 ? "defeat" : "draw"}"><div class="eyebrow">Final results · ${esc(games[s.type].name)}</div><div class="result-icon">${w.length === 1 ? "🏆" : s.type === "choice" ? "💬" : s.type === "quest" ? "🧭" : "✨"}</div><h1>${esc(title)}</h1>${s.type === "choice" ? `<p>${z.matches}/${z.played} matching rounds · ${z.played ? Math.round((z.matches / z.played) * 100) : 0}% in sync</p>` : gentleGames.includes(s.type) ? `<p>${z.played} bagian${s.type === "story" ? " cerita" : " · " + z.matches + " jawaban dekat atau sama"}</p>` : ""}${gentleGames.includes(s.type) ? `<p>${p.map(u => esc(name(u))).join(" & ")}</p>` : rank.map(u => `<div class="result-row"><span>${esc(face(u))} ${esc(name(u))}${w.includes(u) ? " ★" : ""}</span><strong>${z.points[u]} pts</strong><small>${s.type === "rps" ? z.metrics[u] + " round wins" : s.type === "vote" ? z.metrics[u] + " votes" : s.type === "guess" || s.type === "trivia" ? z.metrics[u] + " correct" : s.type === "bingo" ? z.metrics[u] + " lines" : s.type === "quest" ? z.metrics[u] + " missions" : ""}</small></div>`).join("")}</div>`;
 	if (["ttt", "connect"].includes(s.type)) {
 		let n = s.type === "ttt" ? 3 : 7,
 			b = boardState(s.moves, p, n, n === 3 ? 3 : 6, n === 3 ? 3 : 4);
@@ -360,7 +366,7 @@ function resultView(id, s) {
 		.map(([r, b]) => {
 			let q = questionAt(s, +r);
 			return card(
-				`<b>Round ${Number(r) + 1}</b>${q && s.type !== "choice" ? `<p>${esc(typeof q === "string" ? q : q[0])}</p>` : ""}<p>${p.map((u, i) => esc(name(u)) + ": " + esc(roundLabel(s, +r, b.values[i]) ?? "—")).join(" · ")}</p>${s.type === "trivia" ? `<small>Correct: ${esc(q?.[1]?.[q?.[2]])}</small>` : ""}<small>${
+				`<b>${gentleGames.includes(s.type) ? "Bagian" : "Round"} ${Number(r) + 1}</b>${q && s.type !== "choice" && !(s.type === "story" && Number(r)) ? `<p>${esc(typeof q === "string" ? q : q[0])}</p>` : ""}<p>${p.map((u, i) => ({u, i})).filter(({u}) => s.type !== "story" || u === p[Number(r) % 2]).map(({u,i}) => esc(name(u)) + ": " + esc(roundLabel(s, +r, b.values[i]) ?? "—")).join(" · ")}</p>${s.type === "trivia" ? `<small>Correct: ${esc(q?.[1]?.[q?.[2]])}</small>` : ""}<small>${
 					Object.values(b.winners || {})
 						.map(name)
 						.map(esc)
@@ -372,13 +378,13 @@ function resultView(id, s) {
 	return (
 		hero +
 		(p.length === 2
-			? versus(
+				? versus(
 					p.find(u => u !== uid),
 					s.type
 				)
 			: "") +
 		rows +
-		btn("Rematch", "rematch", id, "full") +
+		(playableGames.includes(s.type) ? btn("Rematch", "rematch", id, "full") : "") +
 		btn("Back to lobby", "nav", "games", "secondary full")
 	);
 }
@@ -469,7 +475,7 @@ function questionSettings() {
 	);
 }
 function questionLab() {
-	let options = ["guess", "choice", "vote", "trivia", "quest"];
+	let options = ["guess", "choice", "vote", "trivia"];
 	return (
 		heading("Question lab", "Ask something unnecessary.") +
 		btn("Return to game setup", "nav", "invite", "secondary full") +
@@ -852,10 +858,17 @@ function loadAnswers(id, s) {
 		expired(s) ||
 		s.status !== "active" ||
 		s.members?.[uid] !== "accepted" ||
-		!["guess", "choice", "rps", "vote", "trivia"].includes(s.type)
+		!roundGames.includes(s.type)
 	)
 		return;
 	let key = id + ":" + (s.round || 0);
+	if (s.type === "story") for (let i = 0; i < (s.round || 0); i++) {
+		let previous = id + ":" + i;
+		if (!answerCache[previous]?.all && !answerCache[previous]?.loading) {
+			answerCache[previous] = { loading: true };
+			get(R("answers/" + id + "/" + i)).then(x => { answerCache[previous] = { all: x.val() }; render(); }).catch(() => { delete answerCache[previous]; });
+		}
+	}
 	if (answerCache[key]?.watching) return;
 	answerCache[key] = { watching: true, mine: null, all: null, ready: {} };
 	let a = answerCache[key];
@@ -904,7 +917,7 @@ function sessionCard(id, s) {
 				.map(name)
 				.map(esc)
 				.join(", ") || "Solo"
-		} · ${esc(s.status)}${s.mode ? ` · ${esc(modeLabels[s.mode] || s.mode)}` : ""}</div></div></div>${state === "invited" ? (s.mode === "flirty" ? '<p class="muted">Personal questions: accept only if comfortable. You can skip any question.</p>' : "") + btn("Accept", "accept", id, "full") + btn("Decline", "decline", id, "secondary full") : btn("Open session", "open", id, "secondary full")}`
+		} · ${esc(s.status)}${s.mode ? ` · ${esc(modeLabels[s.mode] || s.mode)}` : ""}</div></div></div>${state === "invited" ? (s.mode === "flirty" ? '<p class="muted">Tema teasing: terima hanya jika nyaman. Kamu bisa menolak undangan.</p>' : "") + btn("Accept", "accept", id, "full") + btn("Decline", "decline", id, "secondary full") : btn("Open session", "open", id, "secondary full")}`
 	);
 }
 function render() {
@@ -933,7 +946,7 @@ function render() {
 	}
 	if (screen === "games") {
 		html += heading("Choose your distraction", "Pick a game.");
-		html += `<div class="grid">${list(games)
+		html += `<div class="grid">${list(games).filter(([k]) => playableGames.includes(k))
 			.map(
 				([k, g]) =>
 					`<button class="tile" data-action="choose" data-arg="${k}"><span>${g.icon}</span>${g.name}<div class="muted">${g.min}–${g.max} players</div></button>`
@@ -1111,7 +1124,7 @@ function playView(id, s) {
 		h += ids(s)
 			.map(u => card(`${esc(name(u))} · ${esc(s.members[u])}`))
 			.join("");
-		if (host && p.length >= g.min) h += btn("Start with accepted players", "start", id, "full");
+		if (host && p.length >= g.min && (g.max !== 2 || p.length === 2)) h += btn("Start with accepted players", "start", id, "full");
 		return h + '<p class="muted">Waiting for invitations.</p>';
 	}
 	if (s.status === "finished") return h + resultView(id, s);
@@ -1146,6 +1159,38 @@ function playView(id, s) {
 	let a = answerCache[id + ":" + r] || {},
 		q,
 		opts;
+	if (gentleGames.includes(s.type)) {
+		let prompt = questionAt(s, s.type === "story" ? 0 : r),
+			turn = p[r % 2],
+			textual = ["story", "sync", "fill"].includes(s.type);
+		q = Array.isArray(prompt) ? prompt[0] : prompt;
+		h += `<div class="eyebrow">Bagian ${r + 1} / ${s.total}</div><h2>${esc(q)}</h2>`;
+		if (s.type === "story") {
+			let previous = Array.from({ length: r }, (_, i) => answerCache[id + ":" + i]?.all?.[p[i % 2]]?.value)
+				.filter(x => typeof x === "string" && x.trim());
+			if (previous.length) h += card(`<h3>Cerita sejauh ini</h3>${previous.map(x => `<p>${esc(x)}</p>`).join("")}`);
+			h += `<p class="muted">Giliran ${esc(name(turn))} menulis. Teman lain menunggu hasilnya.</p>`;
+		}
+		if (a.all) {
+			h += (s.type === "story" ? [turn] : p).map(u => card(`<b>${esc(name(u))}</b><p>${esc(roundLabel(s, r, a.all[u]?.value) ?? "—")}</p>`)).join("");
+			if (s.type === "sync" || s.type === "plan" || s.type === "reply") h += card(a.all[p[0]]?.value === a.all[p[1]]?.value ? "Satu frekuensi!" : "Dua pilihan, satu cerita.");
+			if (s.type === "radar") h += card(`Jarak jawaban: ${Math.abs(a.all[p[0]]?.value - a.all[p[1]]?.value)} poin`);
+			if (host || (s.version && r + 1 >= s.total)) h += btn(r + 1 >= s.total ? "Lihat hasil akhir" : "Bagian berikutnya", "next", id, "full");
+			else h += '<p class="muted">Menunggu pembuat sesi.</p>';
+		} else if (a.mine !== null && a.mine !== undefined) {
+			h += card("<h3>Jawaban tersimpan.</h3><p>Menunggu temanmu.</p>");
+		} else if (s.type === "story" && uid !== turn) {
+			h += btn("Siap lanjut", "answer", "-1", "full");
+		} else if (textual) {
+			h += `<form id="game-answer"><label>${s.type === "sync" ? "Satu kata" : s.type === "story" ? "Satu kalimat" : "Isi titik-titik"}</label><input name="value" maxlength="${s.type === "sync" ? 40 : 180}" autocomplete="off" required><button class="full">Kirim jawaban</button></form>`;
+		} else if (s.type === "radar") {
+			h += `<div class="options">${Array.from({ length: 11 }, (_, i) => btn(String(i), "answer", i)).join("")}</div>`;
+		} else {
+			h += `<div class="options">${prompt.slice(1).map((o, i) => btn(o, "answer", i)).join("")}</div>`;
+		}
+		h += `<p class="muted">${Object.keys(a.ready || {}).length}/2 siap · tanpa timer.</p>`;
+		return h;
+	}
 	if (s.type === "guess") {
 		let x = questionAt(s, r);
 		q = x[0];
@@ -1208,6 +1253,19 @@ el.addEventListener("submit", e => {
 	let f = Object.fromEntries(new FormData(e.target));
 	if (e.target.id === "chat-form") {
 		sendChat(e.target);
+		return;
+	}
+	if (e.target.id === "game-answer") {
+		e.target.querySelector("button").disabled = true;
+		document.activeElement?.blur();
+		act(async () => {
+			let s = sessions[gameId], r = s?.round || 0, value = String(f.value || "").trim();
+			if (!s || !["story", "sync", "fill"].includes(s.type) || !value || value.length > (s.type === "sync" ? 40 : 180)) throw Error("Jawaban tidak valid.");
+			if (s.type === "story" && accepted(s)[r % 2] !== uid) throw Error("Belum giliranmu.");
+			let patch = { [`answers/${gameId}/${r}/${uid}`]: { value }, [`ready/${gameId}/${r}/${uid}`]: true, [`sessions/${gameId}/lastActivity`]: serverTimestamp() };
+			for (let u of accepted(s).filter(u => u !== uid)) alertPatch(u, "answered", gameId, patch, "answer_" + gameId + "_" + r + "_" + uid);
+			await update(R(), patch);
+		});
 		return;
 	}
 	if (e.target.id === "access") {
@@ -1323,6 +1381,7 @@ el.addEventListener("click", e => {
 	}
 	if (a === "rematch") {
 		let old = sessions[x];
+		if (!old || !playableGames.includes(old.type)) { error = "Game ini sudah tidak menerima sesi baru. Hasil lama tetap tersedia."; render(); return; }
 		chosenGame = old.type;
 		selected = accepted(old).filter(u => u !== uid);
 		mode = old.mode === "custom" ? "mixed" : old.mode || "mixed";
@@ -1342,9 +1401,10 @@ el.addEventListener("click", e => {
 		return;
 	}
 	if (a === "choose") {
+		if (!playableGames.includes(x)) return;
 		chosenGame = x;
 		selected = [];
-		mode = "mixed";
+		mode = x === "reply" ? "flirty" : "mixed";
 		roundCount = 10;
 		rematchOf = "";
 		screen = "invite";
@@ -1429,6 +1489,7 @@ el.addEventListener("click", e => {
 			return;
 		}
 		if (a === "create") {
+			if (!playableGames.includes(chosenGame)) throw Error("Game ini sudah tidak tersedia untuk sesi baru.");
 			let g = games[chosenGame];
 			if (selected.length + 1 < g.min) throw Error("Pilih lebih banyak pemain.");
 			let id = push(R("sessions")).key,
@@ -1487,6 +1548,7 @@ el.addEventListener("click", e => {
 		if (a === "start") {
 			let z = sessions[x],
 				p = accepted(z);
+			if (playableGames.includes(z.type) && (p.length < games[z.type].min || p.length > games[z.type].max)) throw Error("Permainan ini memerlukan tepat dua pemain.");
 			let fields = {
 				status: "active",
 				playerCount: p.length,
@@ -1544,6 +1606,8 @@ el.addEventListener("click", e => {
 			return;
 		}
 		if (a === "answer") {
+			if (gentleGames.includes(s.type) && ["story", "sync", "fill"].includes(s.type) && Number(x) !== -1) throw Error("Gunakan formulir jawaban.");
+			if (s.type === "story" && accepted(s)[(s.round || 0) % 2] === uid) throw Error("Giliranmu menulis kalimat.");
 			let r = s.round || 0,
 				p = accepted(s),
 				patch = {

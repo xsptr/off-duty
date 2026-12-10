@@ -9,6 +9,14 @@ export const games = {
 	trivia: { name: "Quick Trivia", min: 2, max: 10, icon: "💡", desc: "Brain activity optional." },
 	quest: { name: "Side Quest", min: 1, max: 10, icon: "🧭", desc: "Absolutely unnecessary." }
 };
+Object.assign(games, {
+	story: { name: "Sambung Cerita", min: 2, max: 2, icon: "📖", desc: "Satu cerita, dua penulis." },
+	sync: { name: "Satu Frekuensi", min: 2, max: 2, icon: "📡", desc: "Pikirkan satu kata." },
+	radar: { name: "Radar Kebiasaan", min: 2, max: 2, icon: "📍", desc: "Bandingkan kebiasaan kalian." },
+	plan: { name: "Rencana Dadakan", min: 2, max: 2, icon: "🗺️", desc: "Pilihan spontan berdua." },
+	reply: { name: "Rayu atau Mengelak", min: 2, max: 2, icon: "😉", desc: "Jawaban santai yang sedikit teasing." },
+	fill: { name: "Isi Titik-Titik", min: 2, max: 2, icon: "✏️", desc: "Dua jawaban untuk satu kalimat." }
+});
 export const choices = [
 	["Ngopi", "Cari makan"],
 	["Chat random", "Telfon malam"],
@@ -115,10 +123,12 @@ export const nudges = [
 
 // V1.2 banks. V1.1 entries are kept at their original indices for migration.
 import { extra, categories } from "./question-bank.js";
+import { newBanks, newCategories } from "./new-games.js";
 for (const [key, bank] of Object.entries({ guess: guesses, choice: choices, vote: polls, trivia, quest: quests }))
 	bank.push(...extra[key]);
+Object.assign(categories, newCategories);
 export { categories };
-export const banks = { guess: guesses, choice: choices, vote: polls, trivia, quest: quests };
+export const banks = { guess: guesses, choice: choices, vote: polls, trivia, quest: quests, ...newBanks };
 export const modeLabels = {
 	mixed: "Mixed (non-flirty)",
 	casual: "Casual & Fun",
@@ -151,3 +161,11 @@ export const instructions = {
 	quest:
 		"Complete optional missions honestly, only during free time. +10 per completed mission. Host finishes; no competitive winner."
 };
+Object.assign(instructions, {
+	story: "Bergantian menulis satu kalimat untuk meneruskan cerita. Teman yang menunggu menekan Siap lanjut. Baca ceritanya di hasil akhir.",
+	sync: "Tulis satu kata sesuai topik, lalu buka bersama. Setiap jawaban sama menambah hitungan frekuensi. Tanpa pemenang.",
+	radar: "Masing-masing pilih angka 0–10 sesuai kebiasaan sendiri. Lihat jarak jawaban kalian setelah keduanya menjawab. Tanpa pemenang.",
+	plan: "Pilih salah satu rencana spontan. Bandingkan hasilnya setelah keduanya memilih. Tanpa pemenang.",
+	reply: "Pilih respons yang paling kamu suka. Tema teasing hanya dimainkan jika kalian berdua menerima undangan. Tanpa pemenang.",
+	fill: "Isi bagian kosong dengan jawaban singkat. Lihat jawaban kalian berdua setelah terkunci. Tanpa pemenang."
+});

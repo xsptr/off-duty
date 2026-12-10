@@ -3,7 +3,7 @@ import { shuffled } from "./engine.js";
 export function modesFor(type) {
 	return banks[type]
 		? [
-				"mixed",
+				...(categories[type].some(c => c !== "flirty") ? ["mixed"] : []),
 				...new Set(categories[type]),
 				...(["guess", "choice", "vote", "trivia", "quest"].includes(type) ? ["custom"] : [])
 			]

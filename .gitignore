@@ -1,6 +1,9 @@
 # Private Invitation Code
 invites-private.json
 
+# database
+database.rules.json
+
 # Private Credentials
 .env
 
