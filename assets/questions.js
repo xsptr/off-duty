@@ -1,4 +1,4 @@
-import { banks, categories, modeLabels } from "./content.js?v=20261210-5";
+import { banks, categories, modeLabels } from "./content.js?v=20261210-6";
 import { shuffled } from "./engine.js";
 export function modesFor(type) {
 	return banks[type]

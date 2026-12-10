@@ -125,7 +125,7 @@ export const nudges = [
 
 // V1.2 banks. V1.1 entries are kept at their original indices for migration.
 import { extra, categories } from "./question-bank.js";
-import { newBanks, newCategories } from "./new-games.js?v=20261210-5";
+import { newBanks, newCategories } from "./new-games.js?v=20261210-6";
 for (const [key, bank] of Object.entries({ guess: guesses, choice: choices, vote: polls, trivia, quest: quests }))
 	bank.push(...extra[key]);
 Object.assign(categories, newCategories);
@@ -164,7 +164,7 @@ export const instructions = {
 		"Complete optional missions honestly, only during free time. +10 per completed mission. Host finishes; no competitive winner."
 };
 Object.assign(instructions, {
-	kotoba: "Tebak arti kata Jepang dalam hiragana. Romaji bisa dibuka sebagai bantuan. Kalian menjawab sendiri, lalu membuka hasil bersama. Jawaban benar +10 poin. Kata tambahan ikut sesi baru.",
+	kotoba: "Pilih materi dan arah tebakan: kata Jepang ke arti Indonesia, atau arti Indonesia ke kata Jepang. Setiap jawaban benar +10 poin. Hasil dibuka setelah kalian berdua menjawab. Tanpa soal menulis atau membaca angka.",
 	snake: "Dua pemain bergiliran. Lempar dadu, lihat hasilnya, lalu tekan Jalan. Tangga naik, ular turun. Pertanyaan muncul di kedua layar; pemain yang melangkah boleh menjawab atau melewati. Pertama mencapai petak 30 menang.",
 	story: "Bergantian menulis satu kalimat untuk meneruskan cerita. Teman yang menunggu menekan Siap lanjut. Baca ceritanya di hasil akhir.",
 	sync: "Tulis satu kata sesuai topik, lalu buka bersama. Setiap jawaban sama menambah hitungan frekuensi. Tanpa pemenang.",

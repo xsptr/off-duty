@@ -1,6 +1,12 @@
+# In-room chat and notification order — 2026-12-10
+
+- Added a floating live-chat panel in two-player game rooms using the existing private conversation.
+- Preserved composer text during live game updates and added unread badge, reply action and full-chat link.
+- Sorted notifications by newest server timestamp and displayed their time.
+
 # Kotoba Kissa update — 2026-12-10
 
-- Added the two-player Kotoba Kissa quiz with 41 kana vocabulary items and real-time answer reveal.
+- Added the two-player, two-direction Kotoba Kissa quiz with 1,126 kana vocabulary items from four PDFs and real-time answer reveal.
 - Added a shared word bank with owner-controlled removal and session snapshots for added words.
 - Added kotoba to per-pair anti-repeat selection, competitive results, statistics and the random game wheel.
 - Extended Firebase Realtime Database rules for the new game, answer type and editable vocabulary bank.
