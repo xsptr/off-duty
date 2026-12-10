@@ -17,7 +17,7 @@ Object.assign(games, {
 	reply: { name: "Rayu atau Mengelak", min: 2, max: 2, icon: "😉", desc: "Jawaban santai yang sedikit teasing." },
 	fill: { name: "Isi Titik-Titik", min: 2, max: 2, icon: "✏️", desc: "Dua jawaban untuk satu kalimat." }
 });
-games.snake = { name: "Ular Tangga Mini", min: 2, max: 2, icon: "🎲", desc: "Jalan pelan, ngobrol santai." };
+games.snake = { name: "Snake Ladder", min: 2, max: 2, icon: "🎲", desc: "Jalan pelan, ngobrol santai." };
 export const choices = [
 	["Ngopi", "Cari makan"],
 	["Chat random", "Telfon malam"],
@@ -163,11 +163,15 @@ export const instructions = {
 		"Complete optional missions honestly, only during free time. +10 per completed mission. Host finishes; no competitive winner."
 };
 Object.assign(instructions, {
-	snake: "Dua pemain bergiliran. Lempar dadu, lihat hasilnya, lalu tekan Jalan. Tangga naik, ular turun. Pertanyaan muncul di kedua layar; pemain yang melangkah boleh menjawab atau melewati. Pertama mencapai petak 30 menang.",
-	story: "Bergantian menulis satu kalimat untuk meneruskan cerita. Teman yang menunggu menekan Siap lanjut. Baca ceritanya di hasil akhir.",
+	snake:
+		"Dua pemain bergiliran. Lempar dadu, lihat hasilnya, lalu tekan Jalan. Tangga naik, ular turun. Pertanyaan muncul di kedua layar; pemain yang melangkah boleh menjawab atau melewati. Pertama mencapai petak 30 menang.",
+	story:
+		"Bergantian menulis satu kalimat untuk meneruskan cerita. Teman yang menunggu menekan Siap lanjut. Baca ceritanya di hasil akhir.",
 	sync: "Tulis satu kata sesuai topik, lalu buka bersama. Setiap jawaban sama menambah hitungan frekuensi. Tanpa pemenang.",
-	radar: "Masing-masing pilih angka 0–10 sesuai kebiasaan sendiri. Lihat jarak jawaban kalian setelah keduanya menjawab. Tanpa pemenang.",
+	radar:
+		"Masing-masing pilih angka 0–10 sesuai kebiasaan sendiri. Lihat jarak jawaban kalian setelah keduanya menjawab. Tanpa pemenang.",
 	plan: "Pilih salah satu rencana spontan. Bandingkan hasilnya setelah keduanya memilih. Tanpa pemenang.",
-	reply: "Pilih respons yang paling kamu suka. Tema teasing hanya dimainkan jika kalian berdua menerima undangan. Tanpa pemenang.",
+	reply:
+		"Pilih respons yang paling kamu suka. Tema teasing hanya dimainkan jika kalian berdua menerima undangan. Tanpa pemenang.",
 	fill: "Isi bagian kosong dengan jawaban singkat. Lihat jawaban kalian berdua setelah terkunci. Tanpa pemenang."
 });
