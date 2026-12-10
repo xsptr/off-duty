@@ -1052,7 +1052,7 @@ function render() {
 					items
 						.reverse()
 						.map(([k, a]) =>
-							card(`<b>${esc(name(a.from))} · ${esc(alertText[a / type] || a.type)}</b>
+							card(`<b>${esc(name(a.from))} · ${esc(alertText[a.type] || a.type)}</b>
 					<p>${a.readAt ? "Read" : "New"} · ${new Date(a.at).toLocaleDateString("id-ID")}</p>
 					${btn("Open", "readAlert", k)}`)
 						)
@@ -1416,7 +1416,7 @@ el.addEventListener("click", e => {
 			});
 
 			if (Object.keys(patch).length) {
-				await update(R("notifications/" + selft), patch);
+				await update(R("notifications/" + self), patch);
 			}
 			return;
 		}
