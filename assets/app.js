@@ -1,5 +1,6 @@
 import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js";
 import { playableGames, gentleGames } from "./new-games.js";
+import { wheelCandidates, chooseWheel, wheelAngle } from "./game-wheel.js";
 import { ladders, snakes, prompts, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js";
 import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js";
 import { modesFor, poolFor, choosePool, selectionFields, customData, customLabel } from "./questions.js";
@@ -96,7 +97,11 @@ let stats = {},
 	mode = "mixed",
 	source = "personal",
 	rematchOf = "",
-	questionType = "guess";
+	questionType = "guess",
+	wheelResult = "",
+	wheelSpinning = false,
+	wheelRotation = 0,
+	wheelTimer = null;
 const DAY = 86400000;
 const defaultPrefs = {
 	sound: false,
@@ -519,6 +524,7 @@ function questionFields(type) {
 const CHAT_TTL = 8 * 60 * 60 * 1000;
 let chatPeer = "",
 	chatMessages = {},
+	chatReplyKey = "",
 	chatOff = null,
 	chatError = "",
 	chatTimer = null,
@@ -533,6 +539,7 @@ function closeChat() {
 	chatOff = null;
 	chatPeer = "";
 	chatMessages = {};
+	chatReplyKey = "";
 	chatError = "";
 }
 function stopChat() {
@@ -567,16 +574,23 @@ function drawChat() {
 	let rows = Object.entries(chatMessages)
 		.filter(([k, m]) => clockReady && m.at > serverNow() - CHAT_TTL)
 		.sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0]));
-	pane.innerHTML = chatError
-		? `<p class="error">${esc(chatError)}</p>`
-		: rows.length
+	let visible = Object.fromEntries(rows);
+	if (chatReplyKey && !visible[chatReplyKey]) chatReplyKey = "";
+	let replyBar = el.querySelector("#chat-reply-bar");
+	if (replyBar) replyBar.innerHTML = chatReplyKey
+		? `<div class="chat-reply-selection"><div><b>Balas ${esc(name(visible[chatReplyKey].from))}</b><small>${esc(visible[chatReplyKey].text.slice(0, 90))}</small></div>${btn("✕", "cancelReply", "", "secondary")}</div>`
+		: "";
+	pane.innerHTML = (chatError ? `<p class="error">${esc(chatError)}</p>` : "") +
+		(rows.length
 			? rows
 					.map(
-						([k, m]) =>
-							`<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}"><div>${esc(m.text)}</div><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small></div>`
+						([k, m]) => {
+							let original = m.replyTo ? visible[m.replyTo] : null;
+							return `<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}" id="chat-msg-${esc(k)}">${m.replyTo ? `<button type="button" class="chat-quote" ${original ? `data-action="jumpReply" data-arg="${esc(m.replyTo)}"` : "disabled"}><b>${original ? esc(name(original.from)) : "Pesan sebelumnya"}</b><span>${original ? esc(original.text.slice(0, 90)) : "Pesan sebelumnya sudah tidak tersedia"}</span></button>` : ""}<div>${esc(m.text)}</div><div class="chat-meta"><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>${btn("Balas", "replyChat", k, "chat-reply-button")}</div></div>`;
+						}
 					)
 					.join("")
-			: '<p class="muted center">No recent messages. Say something unnecessary.</p>';
+			: '<p class="muted center">No recent messages. Say something unnecessary.</p>');
 	if (nearBottom) pane.scrollTop = pane.scrollHeight;
 }
 async function cleanChats() {
@@ -605,16 +619,26 @@ async function sendChat(form) {
 	let peer = chatPeer,
 		self = uid,
 		field = form.elements.message,
-		text = field.value.trim();
+		text = field.value.trim(),
+		replyKey = chatReplyKey;
 	if (!text || text.length > 500 || !peer || !connected) return;
+	if (replyKey && (!chatMessages[replyKey] || chatMessages[replyKey].at <= serverNow() - CHAT_TTL)) {
+		chatReplyKey = "";
+		chatError = "Pesan yang dibalas sudah tidak tersedia. Pilih pesan lain.";
+		drawChat();
+		return;
+	}
 	let button = form.querySelector("button");
 	button.disabled = true;
 	try {
 		let key = push(R(chatPath(self, peer))).key,
-			patch = { [chatPath(self, peer) + "/" + key]: { from: self, text, at: serverTimestamp() } };
+			patch = { [chatPath(self, peer) + "/" + key]: { from: self, text, at: serverTimestamp(), ...(replyKey ? { replyTo: replyKey } : {}) } };
 		alertPatch(peer, "chat", key, patch);
 		await update(R(), patch);
 		if (field.value.trim() === text) field.value = "";
+		if (chatPeer === peer && chatReplyKey === replyKey) chatReplyKey = "";
+		chatError = "";
+		drawChat();
 	} catch (e) {
 		chatError = "Pesan gagal dikirim. Coba lagi.";
 		drawChat();
@@ -641,6 +665,7 @@ async function clearChat() {
 		if ((await get(path)).exists()) await set(path, null);
 		if (uid === self && chatPeer === peer) {
 			chatMessages = {};
+			chatReplyKey = "";
 			chatError = "";
 			drawChat();
 		}
@@ -652,6 +677,7 @@ async function clearChat() {
 		if (uid === self && chatPeer === peer) {
 			chatError = gone ? "" : "Could not clear chat. Check Firebase Rules and retry.";
 			if (gone) chatMessages = {};
+			if (gone) chatReplyKey = "";
 			drawChat();
 		}
 	} finally {
@@ -675,6 +701,11 @@ const watch = (p, fn) => {
 	return off;
 };
 const stop = () => {
+	if (wheelTimer) clearTimeout(wheelTimer);
+	wheelTimer = null;
+	wheelSpinning = false;
+	wheelResult = "";
+	wheelRotation = 0;
 	stats = {};
 	statsReady = false;
 	pendingStats = {};
@@ -923,6 +954,17 @@ function sessionCard(id, s) {
 		} · ${esc(s.status)}${s.mode ? ` · ${esc(modeLabels[s.mode] || s.mode)}` : ""}</div></div></div>${state === "invited" ? (s.mode === "flirty" ? '<p class="muted">Tema teasing: terima hanya jika nyaman. Kamu bisa menolak undangan.</p>' : "") + btn("Accept", "accept", id, "full") + btn("Decline", "decline", id, "secondary full") : btn("Open session", "open", id, "secondary full")}`
 	);
 }
+function gameWheelView() {
+	const options = wheelCandidates(games, playableGames);
+	const step = 360 / options.length;
+	const colors = ["#eed7c3", "#dce6d4", "#e6ddeb", "#f1dcd4"];
+	const gradient = options.map((_, i) => `${colors[i % colors.length]} ${i * step}deg ${(i + 1) * step}deg`).join(",");
+	const icons = options.map((type, i) => {
+		const angle = (i + .5) * step * Math.PI / 180;
+		return `<span class="wheel-icon" style="transform:translate(-50%,-50%) translate(${Math.sin(angle) * 82}px,${-Math.cos(angle) * 82}px)" title="${esc(games[type].name)}">${games[type].icon}</span>`;
+	}).join("");
+	return card(`<div class="eyebrow">Pilihan cepat · dua pemain</div><h2>Putar game acak.</h2><p class="muted">Semua ${options.length} game aktif ikut putaran. Putaran tidak membuat sesi; undangan baru dibuat setelah kamu meninjau pilihannya.</p><div class="wheel-wrap"><div class="wheel-pointer">▼</div><div class="game-wheel" id="game-wheel" style="background:conic-gradient(${gradient});transform:rotate(${wheelRotation}deg)">${icons}<span class="wheel-hub">🎲</span></div></div>${wheelSpinning ? '<p class="muted center" role="status">Memilih game…</p>' : wheelResult ? `<div class="wheel-result" role="status"><b>${esc(games[wheelResult].icon)} ${esc(games[wheelResult].name)}</b><small>${esc(games[wheelResult].desc)}</small></div>${btn("Lanjut ke undangan", "wheelInvite", "", "full")}` : ""}${btn(wheelResult ? "Putar lagi" : "Putar sekarang", "spinWheel", "", "secondary full")}`);
+}
 function render() {
 	if (!me || !uid) {
 		portalView();
@@ -949,6 +991,7 @@ function render() {
 	}
 	if (screen === "games") {
 		html += heading("Choose your distraction", "Pick a game.");
+		html += gameWheelView();
 		html += `<div class="grid">${list(games).filter(([k]) => playableGames.includes(k))
 			.map(
 				([k, g]) =>
@@ -992,7 +1035,7 @@ function render() {
 		html +=
 			btn("← People", "nav", "people") +
 			heading("Private conversation", name(chatPeer), "Messages expire after 8 hours.") +
-			`<div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Message</label><input id="chat-input" name="message" maxlength="500" placeholder="Say something…" autocomplete="off" required><button>Send</button></form>${btn("Clear chat for both players", "clearChat", "", "secondary full")}<p class="muted">Clear chat permanently deletes this conversation for both players. Expired messages are hidden; cleanup runs while a participant is online.</p>`;
+			`<div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Message</label><input id="chat-input" name="message" maxlength="500" placeholder="Say something…" autocomplete="off" required><button>Send</button></form>${btn("Clear chat for both players", "clearChat", "", "secondary full")}<p class="muted">Clear chat permanently deletes this conversation for both players. Expired messages are hidden; cleanup runs while a participant is online.</p>`;
 	}
 	if (screen === "people") {
 		html += heading("The usual suspects", "People.");
@@ -1423,6 +1466,55 @@ el.addEventListener("click", e => {
 		return;
 	}
 	if (!me) return;
+	if (a === "replyChat") {
+		if (!chatMessages[x] || chatMessages[x].at <= serverNow() - CHAT_TTL) { chatError = "Pesan sudah tidak tersedia."; drawChat(); return; }
+		chatReplyKey = x;
+		chatError = "";
+		drawChat();
+		el.querySelector("#chat-input")?.focus();
+		return;
+	}
+	if (a === "cancelReply") { chatReplyKey = ""; drawChat(); return; }
+	if (a === "jumpReply") {
+		let target = el.querySelector(`#chat-msg-${CSS.escape(x)}`);
+		if (target) { target.scrollIntoView({ behavior: "smooth", block: "center" }); target.classList.add("chat-target"); setTimeout(() => target.classList.remove("chat-target"), 1300); }
+		return;
+	}
+	if (a === "spinWheel") {
+		if (wheelSpinning) return;
+		const options = wheelCandidates(games, playableGames);
+		const previous = wheelResult;
+		const random = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+		const result = chooseWheel(options, previous, random);
+		const oldAngle = wheelRotation;
+		const newAngle = wheelAngle(oldAngle, options.indexOf(result), options.length);
+		wheelResult = "";
+		wheelSpinning = true;
+		document.activeElement?.blur();
+		render();
+		const disk = el.querySelector("#game-wheel");
+		requestAnimationFrame(() => { if (disk?.isConnected) disk.style.transform = `rotate(${newAngle}deg)`; });
+		wheelRotation = newAngle;
+		wheelTimer = setTimeout(() => {
+			wheelSpinning = false;
+			wheelTimer = null;
+			wheelResult = result;
+			if (screen === "games" && me) render();
+		}, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1900);
+		return;
+	}
+	if (a === "wheelInvite") {
+		if (!wheelResult || !wheelCandidates(games, playableGames).includes(wheelResult)) { error = "Pilihan tidak tersedia. Putar lagi."; render(); return; }
+		chosenGame = wheelResult;
+		const peers = list(people).filter(([u]) => u !== uid);
+		selected = peers.length === 1 ? [peers[0][0]] : [];
+		mode = chosenGame === "reply" ? "flirty" : "mixed";
+		roundCount = 10;
+		rematchOf = "";
+		screen = "invite";
+		render();
+		return;
+	}
 	if (a === "clearChat") {
 		clearChat();
 		return;

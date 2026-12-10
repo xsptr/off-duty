@@ -173,6 +173,9 @@
             },
             "$other": {
               ".validate": false
+            },
+            "replyTo": {
+              ".validate": "newData.isString() && newData.val().matches(/^[-A-Za-z0-9_]{20}$/) && newData.val() !== $msg && root.child('chats').child($a).child($b).child(newData.val()).exists() && root.child('chats').child($a).child($b).child(newData.val()).child('at').isNumber() && root.child('chats').child($a).child($b).child(newData.val()).child('at').val() > now - 28800000"
             }
           },
           ".write": "auth != null && root.child('members').child(auth.uid).child('active').val() === true && ($a === auth.uid || $b === auth.uid) && $a !== $b && data.exists() && !newData.exists()"

@@ -24,3 +24,10 @@
 - Menampilkan arah dan tujuan setiap ular/tangga; petak obrolan muncul pada kedua pemain, hanya pemilik giliran yang menjawab atau melewati.
 - Menambah validasi pergantian giliran dan perpindahan petak dalam Realtime Database Rules; hasil kemenangan masuk statistik permanen dan head-to-head.
 - Menjaga game lama, bank 1.050 entri, akun serta data Firebase lama. Pengacakan dadu tetap dilakukan di browser dan tidak dapat dijamin anti-manipulasi tanpa server tepercaya.
+
+## Putar Game Acak dan Balas Pesan — 10 Desember 2026
+
+- Menambah roda di halaman Games yang memilih dari semua 12 game aktif, termasuk Rayu atau Mengelak. Empat game yang sudah ditarik tidak masuk putaran. Hasil putaran baru diarahkan ke pengaturan undangan, tanpa membuat sesi sebelum pengguna mengonfirmasi.
+- Menambah tombol Balas pada pesan chat, pratinjau pesan yang dibalas, tautan lompat ke pesan asal, dan pemberitahuan jika pesan asal sudah tidak tersedia.
+- Balasan hanya menyimpan ID pesan asal (`replyTo`) dalam pesan baru, tanpa menyalin isi pesan. Clear chat dan pembersihan 8 jam tetap menghapus seluruh data pesan dan rujukannya.
+- Menambah Firebase Rules untuk memvalidasi referensi pesan di percakapan yang sama dan belum kedaluwarsa. Akun, database lama, game, hasil dan statistik yang sudah ada tetap dipertahankan.
