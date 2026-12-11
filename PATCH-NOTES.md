@@ -1,3 +1,20 @@
+# Expanded game prompts and anti-repeat — 2026-12-10
+
+- Expanded the six casual two-player games to 62 Sambung Cerita openings, 72 Satu Frekuensi topics, 72 Radar Kebiasaan prompts, 70 Rencana Dadakan situations, 68 Rayu atau Mengelak conversations, and 72 Isi Titik-Titik sentences. Existing prompt indices remain intact for legacy sessions.
+- A pair now consumes every unused prompt in a selected game/category before the cycle resets. If only a few prompts remain, that session uses the remainder and is shorter than requested. The next session starts a fresh cycle.
+- Sambung Cerita now reserves only one opening per session while preserving the configured number of writing turns. Previously it consumed ten openings while showing only one.
+- Kotoba Kissa keeps its 1,126-entry bank. Its smaller source categories also use the improved end-of-cycle rule.
+- No Firebase Rules or database reset is required. This complete ZIP preserves your `assets/config.js` by excluding it; copy the ZIP contents over the existing repository files and push. The entry and local module URLs now use `v=20261210-9`.
+
+# Synchronized module fix — 2026-12-10
+
+The error `kotoba.js ... does not provide an export named kotobaCategories` means the deployed `assets/app.js` and `assets/kotoba.js` are from different releases. The previous three-file update advice assumed the latest complete Kotoba Kissa package was already installed. This ZIP contains the complete matching set and uses a new URL version for the entry script, stylesheet, and local JavaScript imports.
+
+1. Copy **all contents of this ZIP** over matching files in the repository. Keep your existing `assets/config.js`; this ZIP does not contain it. Do not delete the Firebase database or remove other repository files.
+2. Wait for GitHub Pages to finish publishing. Confirm the site loads `assets/app.js?v=20261210-8` and `assets/kotoba.js?v=20261210-8`. The latter must contain `export const kotobaCategories`.
+3. If Kotoba Kissa was never fully installed, publish the included `database.rules.json` in Firebase Realtime Database Rules. If you already published the matching Kotoba Rules, no new Rules change is needed for this fix.
+4. Test on desktop and mobile: open Games, select Kotoba Kissa, open its bank and start a two-player session; then open game chat and verify notifications show newest first.
+
 # In-room chat and notification order — 2026-12-10
 
 - On an accepted two-player game screen, tap the floating Chat button above the mobile navigation to open the existing private conversation as a bottom panel. It has the same live messages, reply-to-message action, 8-hour expiry and two-player clear behavior as full Chat. "Buka chat penuh" opens the full conversation and its Clear Chat control.
@@ -5,7 +22,7 @@
 - Unread chat count appears on the floating button. Viewing the panel marks that peer's chat notifications read, as viewing full Chat already does.
 - Notifications now sort by server timestamp, newest first; matching timestamps use ID descending. The card shows date and time.
 - `database.rules.json` is unchanged from the Kotoba Kissa package. The floating panel reuses the `chats` and `notifications` nodes, with no extra Firebase plan or Cloud Functions.
-- To update an existing installation of the previous Kotoba Kissa package, copy `index.html`, `assets/app.js`, and `assets/style.css`. Retain your existing `assets/config.js`. Other included files are identical to the previous package.
+- Replace **all files in this ZIP** in the repository, including `assets/kotoba.js` and `assets/kotoba-data.js`. Do not delete other repository files. Retain your existing `assets/config.js`. The refreshed `index.html` and module URLs use `v=20261210-8` so mobile browsers request the matching modules.
 - Test with two accounts on phones: open the same active game, send and reply in the panel, receive a message while the panel is closed, check the badge, then open and close during a live round. Check the keyboard, scroll, and latest-first notifications. The full Chat clear action must remove messages from the panel too.
 
 # Kotoba Kissa — update for On Duty, Off Topic

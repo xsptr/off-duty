@@ -1,5 +1,5 @@
 import { shuffled } from "./engine.js";
-import { kotobaMaterials } from "./kotoba-data.js";
+import { kotobaMaterials } from "./kotoba-data.js?v=20261210-9";
 
 // Irodori A1 adjective list supplied for this project. Japanese prompts use kana only.
 export const kotobaBase = [

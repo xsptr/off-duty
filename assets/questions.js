@@ -1,4 +1,4 @@
-import { banks, categories, modeLabels } from "./content.js?v=20261210-6";
+import { banks, categories, modeLabels } from "./content.js?v=20261210-9";
 import { shuffled } from "./engine.js";
 export function modesFor(type) {
 	return banks[type]
@@ -20,11 +20,12 @@ export function choosePool(pool, count, seed, old = {}) {
 	let shuffledPool = shuffled(seed, pool.length).map(i => pool[i]),
 		used = { ...(old.used || {}) };
 	let fresh = shuffledPool.filter(q => !used[q.key]),
-		picked = fresh.slice(0, count);
-	if (picked.length < count) {
+		picked;
+	if (!fresh.length) {
 		for (let q of pool) delete used[q.key];
-		picked.push(...shuffledPool.filter(q => !picked.some(x => x.key === q.key)).slice(0, count - picked.length));
+		fresh = shuffledPool;
 	}
+	picked = fresh.slice(0, count);
 	for (let q of picked) used[q.key] = true;
 	return { picked, used };
 }
@@ -36,6 +37,14 @@ export function selectionFields(picked) {
 			picked.flatMap((q, i) => (q.index === undefined ? [[`customQuestions/${i}`, { id: q.key, data: q.data }]] : []))
 		)
 	};
+}
+export function questionCountForSession(type, requested, available) {
+	return type === "story" ? Math.min(1, available) : Math.min(requested || 10, available);
+}
+export function selectionFieldsForSession(type, picked, requested) {
+	const fields = selectionFields(picked);
+	if (type === "story") fields.total = requested || 10;
+	return fields;
 }
 export function customData(type, question, opts, correct) {
 	let q = String(question || "")

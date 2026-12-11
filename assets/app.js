@@ -1,11 +1,11 @@
-import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js?v=20261210-6";
-import { playableGames, gentleGames } from "./new-games.js?v=20261210-6";
+import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js?v=20261210-9";
+import { playableGames, gentleGames } from "./new-games.js?v=20261210-9";
 import { wheelCandidates, chooseWheel, wheelAngle } from "./game-wheel.js";
 import { greetingFor } from "./greeting.js";
-import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.js?v=20261210-6";
+import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.js?v=20261210-9";
 import { ladders, snakes, prompts, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js";
-import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-6";
-import { modesFor, poolFor, choosePool, selectionFields, customData, customLabel } from "./questions.js?v=20261210-6";
+import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-9";
+import { modesFor, poolFor, choosePool, questionCountForSession, selectionFieldsForSession, customData, customLabel } from "./questions.js?v=20261210-9";
 import { firebaseConfig, avatars, statuses } from "./config.js";
 import {
 	games,
@@ -19,7 +19,7 @@ import {
 	banks,
 	modeLabels,
 	instructions
-} from "./content.js?v=20261210-6";
+} from "./content.js?v=20261210-9";
 import { list, ids, accepted, bingoLines, shuffled, boardState } from "./engine.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
@@ -465,12 +465,13 @@ async function selectQuestions(id, s, p) {
 			}, { applyLocally: false });
 			if (!tx.committed) throw Error("Kotoba tidak berhasil dipesan.");
 			picked = Object.values(tx.snapshot.val().last || {}).map(key => pool.find(q => q.key === key));
-			if (picked.length !== count || picked.some(q => !q)) throw Error("Kotoba pilihan tidak tersedia.");
+			if (!picked.length || picked.length > count || picked.some(q => !q)) throw Error("Kotoba pilihan tidak tersedia.");
 		}
 		return kotobaFields(picked, pool, id, s.kotobaDirection || "meaning");
 	}
 	let pool = poolFor(s.type, s.mode || "mixed", Object.values(s.customCandidates || {}));
-	let count = Math.min(s.requestedRounds || 10, pool.length);
+	// A story uses one opening prompt across all turns.
+	let count = questionCountForSession(s.type, s.requestedRounds, pool.length);
 	if (!count) throw Error("No questions in this category.");
 	let pick = choosePool(pool, count, id).picked;
 	if (p.length === 2 && s.mode !== "custom") {
@@ -486,9 +487,9 @@ async function selectQuestions(id, s, p) {
 		if (!tx.committed) throw Error("Question reservation failed.");
 		let keys = Object.values(tx.snapshot.val().last || {});
 		pick = keys.map(k => pool.find(q => q.key === k)).filter(Boolean);
-		if (pick.length !== count) throw Error("Question reservation could not be verified.");
+		if (!pick.length || pick.length > count || pick.length !== keys.length) throw Error("Question reservation could not be verified.");
 	}
-	return selectionFields(pick);
+	return selectionFieldsForSession(s.type, pick, s.requestedRounds);
 }
 function applyFields(obj, fields) {
 	for (let [k, v] of Object.entries(fields)) {
@@ -500,13 +501,13 @@ function applyFields(obj, fields) {
 	return obj;
 }
 function questionSettings() {
-	if (chosenGame === "kotoba") return card(`<h3>Kotoba Kissa</h3><p>${kotobaPool(customKotoba, kotobaCategory).length} kotoba tersedia · tanpa kanji.</p><label>Materi</label><div class="options kotoba-categories">${Object.entries(kotobaCategories).map(([key,label]) => btn((kotobaCategory === key ? "✓ " : "") + label, "kotobaCategory", key)).join("")}</div><label>Arah tebakan</label><div class="options">${btn((kotobaDirection === "meaning" ? "✓ " : "") + "Tebak arti Indonesia", "kotobaDirection", "meaning")}${btn((kotobaDirection === "japanese" ? "✓ " : "") + "Tebak kata Jepang", "kotobaDirection", "japanese")}</div><p>Ronde: ${roundCount}</p><div class="options">${[5, 10, 15, 20].map(n => btn(String(n), "roundCount", n, roundCount === n ? "" : "secondary")).join("")}</div>${btn("Lihat / tambah kotoba", "nav", "kotobaBank", "secondary full")}`);
+	if (chosenGame === "kotoba") return card(`<h3>Kotoba Kissa</h3><p>${kotobaPool(customKotoba, kotobaCategory).length} kotoba tersedia · tanpa kanji.</p><label>Materi</label><div class="options kotoba-categories">${Object.entries(kotobaCategories).map(([key,label]) => btn((kotobaCategory === key ? "✓ " : "") + label, "kotobaCategory", key)).join("")}</div><label>Arah tebakan</label><div class="options">${btn((kotobaDirection === "meaning" ? "✓ " : "") + "Tebak arti Indonesia", "kotobaDirection", "meaning")}${btn((kotobaDirection === "japanese" ? "✓ " : "") + "Tebak kata Jepang", "kotobaDirection", "japanese")}</div><p>Ronde: ${roundCount}</p><div class="options">${[5, 10, 15, 20].map(n => btn(String(n), "roundCount", n, roundCount === n ? "" : "secondary")).join("")}</div><p class="muted">Jika sisa kata belum cukup, sesi dipersingkat agar belum ada pengulangan.</p>${btn("Lihat / tambah kotoba", "nav", "kotobaBank", "secondary full")}`);
 	let ms = modesFor(chosenGame);
 	if (!ms.length) return "";
 	let n =
 		mode === "custom" ? currentCustom().filter(q => q.type === chosenGame).length : poolFor(chosenGame, mode).length;
 	return card(
-		`<h3>Question setup</h3><div class="options">${ms.map(m => btn((mode === m ? "✓ " : "") + modeLabels[m], "questionMode", m)).join("")}</div>${mode === "custom" ? `<p>Collection</p>${["personal", "community", "session"].map(v => btn((source === v ? "✓ " : "") + v, "questionSource", v)).join("")}${btn("Question Lab", "nav", "questions", "full")}` : ""}<p>${n} questions available${mode === "flirty" ? " · Explicit consent required. Mixed excludes this mode." : ""}</p><p>${chosenGame === "quest" ? "Missions" : "Rounds"}: ${roundCount}</p>${[5, 10, 15, 20].map(n => btn(String(n), "roundCount", n, roundCount === n ? "" : "secondary")).join("")}`
+		`<h3>Question setup</h3><div class="options">${ms.map(m => btn((mode === m ? "✓ " : "") + modeLabels[m], "questionMode", m)).join("")}</div>${mode === "custom" ? `<p>Collection</p>${["personal", "community", "session"].map(v => btn((source === v ? "✓ " : "") + v, "questionSource", v)).join("")}${btn("Question Lab", "nav", "questions", "full")}` : ""}<p>${n} questions available${mode === "flirty" ? " · Explicit consent required. Mixed excludes this mode." : ""}</p><p>${chosenGame === "quest" ? "Missions" : "Rounds"}: ${roundCount}</p>${[5, 10, 15, 20].map(n => btn(String(n), "roundCount", n, roundCount === n ? "" : "secondary")).join("")}<p class="muted">Sesi dapat lebih singkat ketika sisa soal belum cukup, agar prompt yang sama tidak terulang.</p>`
 	);
 }
 function questionLab() {

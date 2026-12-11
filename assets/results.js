@@ -1,6 +1,6 @@
 import { accepted, bingoLines, boardState } from "./engine.js";
-import { trivia, banks } from "./content.js?v=20261210-6";
-import { gentleGames } from "./new-games.js?v=20261210-6";
+import { trivia, banks } from "./content.js?v=20261210-9";
+import { gentleGames } from "./new-games.js?v=20261210-9";
 export const roundGames = ["guess", "choice", "rps", "vote", "trivia", "kotoba", ...gentleGames];
 const legacyLengths = { guess: 8, choice: 20, vote: 8, trivia: 10, quest: 12 };
 export function questionIndex(s, r) {

@@ -1,3 +1,16 @@
+# Expanded game prompts and anti-repeat — 2026-12-10
+
+- Expanded the six casual two-player games to 62 Sambung Cerita openings, 72 Satu Frekuensi topics, 72 Radar Kebiasaan prompts, 70 Rencana Dadakan situations, 68 Rayu atau Mengelak conversations, and 72 Isi Titik-Titik sentences. Existing prompt indices remain intact for legacy sessions.
+- A pair now consumes every unused prompt in a selected game/category before the cycle resets. If only a few prompts remain, that session uses the remainder and is shorter than requested. The next session starts a fresh cycle.
+- Sambung Cerita now reserves only one opening per session while preserving the configured number of writing turns. Previously it consumed ten openings while showing only one.
+- Kotoba Kissa keeps its 1,126-entry bank. Its smaller source categories also use the improved end-of-cycle rule.
+- No Firebase Rules or database reset is required. This complete ZIP preserves your `assets/config.js` by excluding it; copy the ZIP contents over the existing repository files and push. The entry and local module URLs now use `v=20261210-9`.
+
+# Synchronized module fix — 2026-12-10
+
+- Bumped entry and local module URLs to `v=20261210-8` so the Kotoba Kissa app and word bank load from the same release on mobile.
+- Packaged the complete matching source set to resolve the missing `kotobaCategories` export caused by mixed deployed versions.
+
 # In-room chat and notification order — 2026-12-10
 
 - Added a floating live-chat panel in two-player game rooms using the existing private conversation.

@@ -125,7 +125,7 @@ export const nudges = [
 
 // V1.2 banks. V1.1 entries are kept at their original indices for migration.
 import { extra, categories } from "./question-bank.js";
-import { newBanks, newCategories } from "./new-games.js?v=20261210-6";
+import { newBanks, newCategories } from "./new-games.js?v=20261210-9";
 for (const [key, bank] of Object.entries({ guess: guesses, choice: choices, vote: polls, trivia, quest: quests }))
 	bank.push(...extra[key]);
 Object.assign(categories, newCategories);

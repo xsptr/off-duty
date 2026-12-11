@@ -1,4 +1,5 @@
 // Fresh prompts are kept separate so the original 1,050 entries retain their IDs.
+import { extraGentleBanks } from "./new-game-extra.js?v=20261210-9";
 export const newBanks = {
 	story: [
 		"Kalian menemukan catatan misterius di meja.", "Sebuah pesan salah kirim mengubah rencana malam ini.",
@@ -34,6 +35,7 @@ export const newBanks = {
 	],
 	fill: ["Kalau kita punya satu hari bebas, hal pertama yang kulakukan adalah ___.", "Pesan paling random yang ingin kukirim hari ini: ___.", "Nama tim kita seharusnya ___.", "Kalau mood hari ini jadi makanan, namanya ___.", "Rencana paling masuk akal saat bosan adalah ___.", "Hadiah kecil yang paling tidak terduga: ___.", "Kalau kita tersesat, kamu pasti akan ___.", "Judul film tentang obrolan kita: ___.", "Satu kebiasaan yang paling mudah dikenali dariku: ___.", "Alasan telat membalas yang paling kreatif: ___.", "Tempat paling pas untuk menghabiskan satu jam: ___.", "Kalimat pembuka cerita absurd kita: ___."]
 };
+for (const [type, entries] of Object.entries(extraGentleBanks)) newBanks[type].push(...entries);
 export const newCategories = Object.fromEntries(Object.entries(newBanks).map(([k, a]) => [k, a.map(() => k === "reply" ? "flirty" : "casual")]));
 export const playableGames = ["guess", "choice", "rps", "vote", "trivia", "story", "sync", "radar", "plan", "reply", "fill", "snake", "kotoba"];
 export const gentleGames = ["story", "sync", "radar", "plan", "reply", "fill"];
