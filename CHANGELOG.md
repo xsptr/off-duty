@@ -1,3 +1,20 @@
+# Foto dan tombol kirim chat — 2026-12-11
+
+- Chat penuh dan chat mengambang menerima satu foto per pesan, dengan teks keterangan opsional dan pratinjau sebelum dikirim.
+- Browser mengecilkan foto menjadi JPEG maksimal 140 KB (data JPEG maksimal 200.000 karakter) sebelum disimpan bersama pesan di Realtime Database.
+- Clear chat dan pembersihan pesan lebih dari 8 jam menghapus gambar bersama pesan. Jika semua pemain offline, pembersihan database menunggu pemain terhubung kembali; pesan lama tetap tersembunyi dari tampilan.
+- Enter membuat baris baru di pesan; hanya tombol Kirim/Send yang mengirim. Perubahan ini berlaku di kedua tampilan chat.
+- Rules memvalidasi data JPEG dan ukuran; tidak perlu Cloud Storage, Cloud Functions, Blaze, migrasi akun, atau penghapusan data lama.
+- Versi aset utama dinaikkan ke `v=20261211-2` untuk cache ponsel.
+
+# Indikator kehadiran — 2026-12-11
+
+- Lingkaran putih menandakan offline, titik hitam menandakan koneksi di latar, dan titik hijau menandakan tab aplikasi terlihat.
+- Status dihitung dari semua tab dan perangkat pada akun yang sama; akun aktif jika ada setidaknya satu tab aplikasi yang terlihat.
+- Simbol yang sama ditampilkan di samping nama lawan bicara pada chat penuh dan chat mengambang di room.
+- Rules menerima nilai latar tanpa mengubah data kehadiran lama; pembaruan aplikasi dan Firebase Rules perlu diterbitkan bersama.
+- Versi aset utama dinaikkan ke `v=20261211-1` untuk menyegarkan cache pada ponsel.
+
 # Expanded game prompts and anti-repeat — 2026-12-10
 
 - Expanded the six casual two-player games to 62 Sambung Cerita openings, 72 Satu Frekuensi topics, 72 Radar Kebiasaan prompts, 70 Rencana Dadakan situations, 68 Rayu atau Mengelak conversations, and 72 Isi Titik-Titik sentences. Existing prompt indices remain intact for legacy sessions.

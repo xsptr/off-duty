@@ -28,3 +28,24 @@
 .room-chat-sheet .chat-form{flex:none;margin:8px 0 3px}.room-chat-sheet #chat-reply-bar{flex:none}
 .room-chat-full{width:100%;min-height:34px;padding:5px;background:transparent;color:var(--accent);font-size:12px}
 @media(max-height:560px){.room-chat-sheet{height:95%;padding-top:8px}.room-chat-head{padding-bottom:6px}}
+
+/* Presence: outlined offline, dark in background, green while the app tab is visible. */
+.presence-dot{display:inline-block;min-width:1em;font-size:17px;line-height:1;vertical-align:-1px;color:var(--ink)}
+.presence-dot.active{color:#287a45}
+.chat-peer-heading .presence-dot{font:normal 22px/1 system-ui;vertical-align:5px}
+.room-chat-head .presence-dot{font-size:16px;vertical-align:0}
+
+/* One photo per message; the return key stays available for multiline text. */
+.chat-form{display:block}
+.chat-compose-row{display:flex;align-items:flex-end;gap:8px}
+.chat-compose-row textarea{min-width:0;flex:1;width:auto;min-height:48px;max-height:132px;resize:none;overflow-y:auto;font-size:16px;line-height:1.35}
+.chat-compose-row [data-chat-send]{flex:none}
+.chat-attach{display:grid;place-items:center;min-width:46px;height:48px;margin:0;border:1px solid var(--line);border-radius:13px;background:var(--card);font-size:22px;cursor:pointer;touch-action:manipulation}
+.chat-image-preview:empty{display:none}
+.chat-image-preview{margin-bottom:8px}
+.chat-image-draft{position:relative;display:inline-block}
+.chat-image-draft img{display:block;max-width:120px;max-height:120px;border-radius:12px;object-fit:contain}
+.chat-image-draft button{position:absolute;right:-10px;top:-10px;min-width:30px;min-height:30px;padding:3px;border-radius:50%}
+.chat-photo{display:block;max-width:min(100%,280px);max-height:320px;object-fit:contain;border-radius:10px;margin-bottom:4px}
+.chat-message-text{white-space:pre-wrap}
+@media(max-width:360px){.chat-compose-row{gap:5px}.chat-attach{min-width:42px}.chat-compose-row [data-chat-send]{padding:10px}}

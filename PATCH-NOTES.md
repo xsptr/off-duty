@@ -1,3 +1,16 @@
+# Chat photo and send button — 11 December 2026
+
+- This package includes the presence indicator update. Replace all matching repository files, keep your current `assets/config.js`, and publish `database.rules.json` in Firebase Console → Realtime Database → Rules.
+- In full chat and the game room panel, use the camera button to choose a photo. Add an optional caption and press the app's Send button. Enter now creates a new line and does not send.
+- Photos are reduced in the browser and stored inside their chat message. Clear chat deletes them for both players. Messages older than eight hours disappear from the UI and are deleted from the database when a participant is online; deletion cannot be scheduled at an exact time while both players are offline on Spark without Cloud Functions.
+- No Firebase Storage, database reset, or account migration is required. The new entry URLs use `v=20261211-2` to refresh mobile caches.
+
+# Presence indicators — 11 December 2026
+
+- Replace `index.html`, `assets/app.js`, and `assets/style.css` together, then publish `database.rules.json` in Firebase Realtime Database Rules. Other files in this ZIP keep the matching release together. Keep your existing `assets/config.js`.
+- The home page and both chat headers show `○` offline, a dark `●` for a connected background tab, and a green `●` when at least one app tab is visible.
+- Old `true` connection entries stay valid. No account or database reset is needed. A sudden disconnect may take a moment for Firebase to mark offline.
+
 # Expanded game prompts and anti-repeat — 2026-12-10
 
 - Expanded the six casual two-player games to 62 Sambung Cerita openings, 72 Satu Frekuensi topics, 72 Radar Kebiasaan prompts, 70 Rencana Dadakan situations, 68 Rayu atau Mengelak conversations, and 72 Isi Titik-Titik sentences. Existing prompt indices remain intact for legacy sessions.
@@ -47,3 +60,4 @@ This package continues the December 10 game and greeting updates. Copy its files
 5. With two accounts, play one session in each answer direction, check the shared reveal and score, and try the material filters. Add four sample words with different meanings to test the additions category. Delete one and confirm an already active session remains playable.
 
 No existing Firebase data needs to be deleted. Firebase Spark and the current Firebase Auth setup remain in use; Cloud Functions are not required.
+

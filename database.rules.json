@@ -28,7 +28,7 @@
       "$uid": {
         "$conn": {
           ".write": "auth != null && root.child('members').child(auth.uid).child('active').val() === true && auth.uid === $uid",
-          ".validate": "newData.val() === true"
+          ".validate": "newData.val() === true || newData.val() === 'background'"
         }
       }
     },
@@ -173,6 +173,9 @@
             },
             "text": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+            },
+            "image": {
+              ".validate": "newData.isString() && newData.val().length <= 200000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/]+={0,2}$/)"
             },
             "at": {
               ".validate": "newData.isNumber() && newData.val() === now"

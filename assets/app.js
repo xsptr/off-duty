@@ -79,6 +79,7 @@ let auth,
 	portal = "login",
 	connected = false,
 	connectionRef = null,
+	presenceReady = false,
 	notice = "";
 let stats = {},
 	statsReady = false,
@@ -550,9 +551,14 @@ function questionFields(type) {
 	);
 }
 const CHAT_TTL = 8 * 60 * 60 * 1000;
+const CHAT_IMAGE_MAX = 200000;
 let chatPeer = "",
 	chatMessages = {},
 	chatReplyKey = "",
+	chatImageDraft = "",
+	chatImageBusy = false,
+	chatImageError = "",
+	chatImageRequest = 0,
 	chatOff = null,
 	roomChatEl = null,
 	chatError = "",
@@ -581,6 +587,10 @@ function closeChat() {
 	chatMessages = {};
 	chatReplyKey = "";
 	chatError = "";
+	chatImageDraft = "";
+	chatImageBusy = false;
+	chatImageError = "";
+	chatImageRequest++;
 }
 function stopChat() {
 	closeChat();
@@ -610,17 +620,98 @@ function openChat(peer) {
 	markChatRead();
 	render();
 }
+function chatComposer(room = false) {
+	return `<form id="chat-form" class="chat-form"><div id="chat-image-preview" class="chat-image-preview"></div><div class="chat-compose-row"><input id="chat-file" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label="Pilih foto"><label for="chat-file" class="chat-attach" title="Lampirkan foto" aria-label="Lampirkan foto">📷</label><label class="sr-only" for="chat-input">Pesan</label><textarea id="chat-input" name="message" maxlength="500" rows="1" enterkeyhint="enter" placeholder="${room ? "Tulis pesan…" : "Say something…"}"></textarea><button type="button" data-chat-send>${room ? "Kirim" : "Send"}</button></div></form>`;
+}
+function chatImageValid(value) {
+	return typeof value === "string" && value.length <= CHAT_IMAGE_MAX && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+}
+function refreshChatImagePreview() {
+	const root = roomChatEl || el;
+	const preview = root.querySelector("#chat-image-preview");
+	if (!preview) return;
+	preview.innerHTML = chatImageBusy ? '<p class="muted">Memproses foto…</p>' :
+		chatImageError ? `<p class="error">${esc(chatImageError)}</p>` :
+		chatImageDraft ? `<div class="chat-image-draft"><img src="${esc(chatImageDraft)}" alt="Foto siap dikirim"><button type="button" data-chat-remove aria-label="Hapus lampiran foto">✕</button></div>` : "";
+	const send = root.querySelector("[data-chat-send]");
+	if (send) send.disabled = chatImageBusy;
+}
+function resizeChatInput(field) {
+	if (!field || field.id !== "chat-input") return;
+	field.style.height = "auto";
+	field.style.height = Math.min(field.scrollHeight, 132) + "px";
+}
+async function compressChatImage(file) {
+	if (!file || !(/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) || (!file.type && /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name))) || file.size > 12 * 1024 * 1024)
+		throw new Error("Pilih foto JPEG, PNG, WebP, atau HEIC maksimal 12 MB.");
+	const url = URL.createObjectURL(file);
+	const img = new Image();
+	try {
+		await new Promise((resolve, reject) => {
+			img.onload = resolve;
+			img.onerror = () => reject(new Error("Foto tidak bisa dibuka di browser ini."));
+			img.src = url;
+		});
+		if (!img.naturalWidth || !img.naturalHeight) throw new Error("Foto tidak valid.");
+		let scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+		const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
+		if (!context) throw new Error("Browser tidak dapat memproses foto.");
+		for (let attempt = 0; attempt < 9; attempt++) {
+			canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+			canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+			context.fillStyle = "#fff";
+			context.fillRect(0, 0, canvas.width, canvas.height);
+			context.drawImage(img, 0, 0, canvas.width, canvas.height);
+			const quality = [0.78, 0.65, 0.52][attempt % 3];
+			const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+			if (blob && blob.size <= 140000) {
+				const result = await new Promise((resolve, reject) => {
+					const reader = new FileReader();
+					reader.onload = () => resolve(reader.result);
+					reader.onerror = () => reject(new Error("Foto tidak dapat dibaca."));
+					reader.readAsDataURL(blob);
+				});
+				if (chatImageValid(result)) return result;
+			}
+			if (attempt % 3 === 2) scale *= 0.72;
+		}
+		throw new Error("Foto terlalu besar untuk chat. Coba gambar lain.");
+	} finally {
+		URL.revokeObjectURL(url);
+	}
+}
+async function attachChatImage(file) {
+	if (chatImageBusy || !file) return;
+	const request = ++chatImageRequest, peer = chatPeer;
+	chatImageBusy = true;
+	chatImageDraft = "";
+	chatImageError = "";
+	refreshChatImagePreview();
+	try {
+		const image = await compressChatImage(file);
+		if (request === chatImageRequest && peer === chatPeer) chatImageDraft = image;
+	} catch (e) {
+		if (request === chatImageRequest) chatImageError = e.message || "Foto gagal diproses.";
+	} finally {
+		if (request === chatImageRequest) {
+			chatImageBusy = false;
+			refreshChatImagePreview();
+		}
+	}
+}
 function openRoomChat(peer) {
 	const s = sessions[gameId];
 	if (screen !== "play" || !s || expired(s) || accepted(s).length !== 2 || !accepted(s).includes(uid) || !accepted(s).includes(peer)) return;
 	subscribeChat(peer);
 	roomChatEl = document.createElement("div");
 	roomChatEl.className = "room-chat-overlay";
-	roomChatEl.innerHTML = `<div class="room-chat-backdrop" data-room-action="close" aria-hidden="true"></div><section class="room-chat-sheet" role="dialog" aria-modal="true" aria-label="Chat dengan ${esc(name(peer))}"><div class="room-chat-head"><div><b>Chat dengan ${esc(name(peer))}</b><small>Pesan berlaku 8 jam · percakapan privat kalian</small></div><button type="button" class="secondary" data-room-action="close" aria-label="Tutup chat">✕</button></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Pesan</label><input id="chat-input" name="message" maxlength="500" placeholder="Tulis pesan…" autocomplete="off" required><button>Kirim</button></form><button type="button" class="room-chat-full" data-room-action="full">Buka chat penuh</button></section>`;
+	roomChatEl.innerHTML = `<div class="room-chat-backdrop" data-room-action="close" aria-hidden="true"></div><section class="room-chat-sheet" role="dialog" aria-modal="true" aria-label="Chat dengan ${esc(name(peer))}"><div class="room-chat-head"><div><b>Chat dengan ${esc(name(peer))} <span class="chat-peer-presence">${presenceIndicator(peer)}</span></b><small>Pesan berlaku 8 jam · percakapan privat kalian</small></div><button type="button" class="secondary" data-room-action="close" aria-label="Tutup chat">✕</button></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer(true)}<button type="button" class="room-chat-full" data-room-action="full">Buka chat penuh</button></section>`;
 	document.body.append(roomChatEl);
 	document.body.classList.add("room-chat-open");
 	el.inert = true;
 	roomChatEl.addEventListener("click", e => {
+		if (e.target.closest("[data-chat-send]")) { sendChat(roomChatEl.querySelector("#chat-form")); return; }
+		if (e.target.closest("[data-chat-remove]")) { chatImageRequest++; chatImageDraft = ""; chatImageError = ""; chatImageBusy = false; refreshChatImagePreview(); return; }
 		const local = e.target.closest("[data-room-action]");
 		if (local?.dataset.roomAction === "close") { closeChat(); render(); return; }
 		if (local?.dataset.roomAction === "full") { const to = chatPeer; openChat(to); return; }
@@ -630,8 +721,14 @@ function openRoomChat(peer) {
 	roomChatEl.addEventListener("submit", e => {
 		if (e.target.id !== "chat-form") return;
 		e.preventDefault();
-		sendChat(e.target);
 	});
+	roomChatEl.addEventListener("change", e => {
+		if (e.target.id !== "chat-file") return;
+		const file = e.target.files?.[0];
+		e.target.value = "";
+		attachChatImage(file);
+	});
+	roomChatEl.addEventListener("input", e => resizeChatInput(e.target));
 	roomChatEl.addEventListener("keydown", e => {
 		if (e.key === "Escape") { closeChat(); render(); }
 	});
@@ -641,6 +738,7 @@ function openRoomChat(peer) {
 	roomChatEl.querySelector('button[data-room-action="close"]')?.focus();
 	markChatRead();
 	drawChat();
+	refreshChatImagePreview();
 	const pane = roomChatEl.querySelector("#chat-log");
 	if (pane) pane.scrollTop = pane.scrollHeight;
 }
@@ -664,7 +762,9 @@ function drawChat() {
 					.map(
 						([k, m]) => {
 							let original = m.replyTo ? visible[m.replyTo] : null;
-							return `<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}" id="chat-msg-${esc(k)}">${m.replyTo ? `<button type="button" class="chat-quote" ${original ? `data-action="jumpReply" data-arg="${esc(m.replyTo)}"` : "disabled"}><b>${original ? esc(name(original.from)) : "Pesan sebelumnya"}</b><span>${original ? esc(original.text.slice(0, 90)) : "Pesan sebelumnya sudah tidak tersedia"}</span></button>` : ""}<div>${esc(m.text)}</div><div class="chat-meta"><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>${btn("Balas", "replyChat", k, "chat-reply-button")}</div></div>`;
+							const photo = chatImageValid(m.image) ? `<img class="chat-photo" src="${esc(m.image)}" alt="Foto dari ${esc(name(m.from))}" loading="lazy">` : "";
+							const messageText = m.image && m.text === "📷 Foto" ? "" : `<div class="chat-message-text">${esc(m.text)}</div>`;
+							return `<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}" id="chat-msg-${esc(k)}">${m.replyTo ? `<button type="button" class="chat-quote" ${original ? `data-action="jumpReply" data-arg="${esc(m.replyTo)}"` : "disabled"}><b>${original ? esc(name(original.from)) : "Pesan sebelumnya"}</b><span>${original ? esc(original.text.slice(0, 90)) : "Pesan sebelumnya sudah tidak tersedia"}</span></button>` : ""}${photo}${messageText}<div class="chat-meta"><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>${btn("Balas", "replyChat", k, "chat-reply-button")}</div></div>`;
 						}
 					)
 					.join("")
@@ -710,27 +810,30 @@ async function cleanChats() {
 	}
 }
 async function sendChat(form) {
-	if (chatClearing) return;
+	if (chatClearing || chatImageBusy || !form) return;
 	let peer = chatPeer,
 		self = uid,
 		field = form.elements.message,
 		text = field.value.trim(),
+		image = chatImageDraft,
 		replyKey = chatReplyKey;
-	if (!text || text.length > 500 || !peer || !connected) return;
+	if ((!text && !image) || text.length > 500 || (image && !chatImageValid(image)) || !peer || !connected) return;
 	if (replyKey && (!chatMessages[replyKey] || chatMessages[replyKey].at <= serverNow() - CHAT_TTL)) {
 		chatReplyKey = "";
 		chatError = "Pesan yang dibalas sudah tidak tersedia. Pilih pesan lain.";
 		drawChat();
 		return;
 	}
-	let button = form.querySelector("button");
+	let button = form.querySelector("[data-chat-send]");
 	button.disabled = true;
 	try {
 		let key = push(R(chatPath(self, peer))).key,
-			patch = { [chatPath(self, peer) + "/" + key]: { from: self, text, at: serverTimestamp(), ...(replyKey ? { replyTo: replyKey } : {}) } };
+			patch = { [chatPath(self, peer) + "/" + key]: { from: self, text: text || "📷 Foto", at: serverTimestamp(), ...(image ? { image } : {}), ...(replyKey ? { replyTo: replyKey } : {}) } };
 		alertPatch(peer, "chat", key, patch);
 		await update(R(), patch);
 		if (field.value.trim() === text) field.value = "";
+		resizeChatInput(field);
+		if (chatPeer === peer && chatImageDraft === image) { chatImageDraft = ""; chatImageError = ""; refreshChatImagePreview(); }
 		if (chatPeer === peer && chatReplyKey === replyKey) chatReplyKey = "";
 		chatError = "";
 		drawChat();
@@ -761,6 +864,8 @@ async function clearChat() {
 		if (uid === self && chatPeer === peer) {
 			chatMessages = {};
 			chatReplyKey = "";
+			chatImageDraft = "";
+			refreshChatImagePreview();
 			chatError = "";
 			drawChat();
 		}
@@ -831,6 +936,7 @@ const stop = () => {
 		set(connectionRef, null).catch(() => {});
 		connectionRef = null;
 	}
+	presenceReady = false;
 };
 function fail(e) {
 	error =
@@ -938,7 +1044,11 @@ async function join(user) {
 	}, 30000);
 	watch("presence", v => {
 		presence = v || {};
-		render();
+		if (screen === "home") render();
+		else {
+			for (const indicator of [el.querySelector(".chat-peer-presence"), roomChatEl?.querySelector(".chat-peer-presence")])
+				if (indicator) indicator.innerHTML = presenceIndicator(chatPeer);
+		}
 	});
 	watch("userSessions/" + uid, v => {
 		index = v || {};
@@ -954,15 +1064,31 @@ async function join(user) {
 		if (v) {
 			cleanChats();
 			maintenance();
-			connectionRef = push(R("presence/" + uid));
-			onDisconnect(connectionRef)
+			const refForConnection = push(R("presence/" + uid));
+			connectionRef = refForConnection;
+			presenceReady = false;
+			onDisconnect(refForConnection)
 				.remove()
-				.then(() => set(connectionRef, true))
+				.then(() => {
+					if (!connected || connectionRef !== refForConnection) return;
+					presenceReady = true;
+					return set(refForConnection, document.hidden ? "background" : true);
+				})
 				.catch(console.warn);
+		} else {
+			presenceReady = false;
+			connectionRef = null;
 		}
 		render();
 	});
 	render();
+}
+function presenceIndicator(userId) {
+	const connections = Object.values(presence[userId] || {});
+	const active = connections.includes(true);
+	const state = active ? "active" : connections.length ? "background" : "offline";
+	const label = active ? "Aktif di aplikasi" : connections.length ? "Terhubung di latar" : "Offline";
+	return `<span class="presence-dot ${state}" role="img" aria-label="${label}" title="${label}">${state === "offline" ? "○" : "●"}</span>`;
 }
 function syncSessions() {
 	for (let id of Object.keys(sessionUnsubs))
@@ -1087,6 +1213,10 @@ function render() {
 	if (roomChatEl) {
 		const current = sessions[gameId];
 		if (screen !== "play" || !current || expired(current) || accepted(current).length !== 2 || !accepted(current).includes(chatPeer)) closeChat();
+		else {
+			const indicator = roomChatEl.querySelector(".chat-peer-presence");
+			if (indicator) indicator.innerHTML = presenceIndicator(chatPeer);
+		}
 	}
 	document.body.classList.remove("locked");
 	let html = `<header><div><strong>on duty, off topic.</strong><div class="muted">${connected ? "Connected" : "Reconnecting…"}</div></div>${btn("🔔 " + unread(), "nav", "notifications")}${btn(face(uid) + " Profile", "nav", "profile")}</header>`;
@@ -1099,7 +1229,7 @@ function render() {
 		)
 			.map(([u, p]) =>
 				card(
-					`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}${u === uid ? " (you)" : ""}</b><div class="muted">${presence[u] ? "● " : "○ "}${esc(p.status || statuses[0])}</div></div></div>`
+					`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}${u === uid ? " (you)" : ""}</b><div class="muted">${presenceIndicator(u)} ${esc(p.status || statuses[0])}</div></div></div>`
 				)
 			)
 			.join("")}</div><h2>Your games.</h2>${
@@ -1151,8 +1281,8 @@ function render() {
 	if (screen === "chat") {
 		html +=
 			btn("← People", "nav", "people") +
-			heading("Private conversation", name(chatPeer), "Messages expire after 8 hours.") +
-			`<div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Message</label><input id="chat-input" name="message" maxlength="500" placeholder="Say something…" autocomplete="off" required><button>Send</button></form>${btn("Clear chat for both players", "clearChat", "", "secondary full")}<p class="muted">Clear chat permanently deletes this conversation for both players. Expired messages are hidden; cleanup runs while a participant is online.</p>`;
+			`<div class="eyebrow">Private conversation</div><h1 class="chat-peer-heading">${esc(name(chatPeer))} <span class="chat-peer-presence">${presenceIndicator(chatPeer)}</span></h1><p class="muted">Messages expire after 8 hours.</p>` +
+			`<div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer()}${btn("Clear chat for both players", "clearChat", "", "secondary full")}<p class="muted">Clear chat permanently deletes this conversation for both players. Expired messages are hidden; cleanup runs while a participant is online.</p>`;
 	}
 	if (screen === "people") {
 		html += heading("The usual suspects", "People.");
@@ -1271,6 +1401,8 @@ function render() {
 	el.innerHTML = html;
 	if (screen === "chat") {
 		drawChat();
+		refreshChatImagePreview();
+		resizeChatInput(el.querySelector("#chat-input"));
 		let pane = el.querySelector("#chat-log");
 		if (pane) pane.scrollTop = pane.scrollHeight;
 	}
@@ -1471,7 +1603,6 @@ el.addEventListener("submit", e => {
 	e.preventDefault();
 	let f = Object.fromEntries(new FormData(e.target));
 	if (e.target.id === "chat-form") {
-		sendChat(e.target);
 		return;
 	}
 	if (e.target.id === "snake-note") {
@@ -1595,7 +1726,16 @@ async function send(text, type = "nudge") {
 	notice = "Message sent.";
 	screen = "people";
 }
+el.addEventListener("change", e => {
+	if (e.target.id !== "chat-file") return;
+	const file = e.target.files?.[0];
+	e.target.value = "";
+	attachChatImage(file);
+});
+el.addEventListener("input", e => resizeChatInput(e.target));
 el.addEventListener("click", e => {
+	if (e.target.closest("[data-chat-send]")) { sendChat(el.querySelector("#chat-form")); return; }
+	if (e.target.closest("[data-chat-remove]")) { chatImageRequest++; chatImageDraft = ""; chatImageError = ""; chatImageBusy = false; refreshChatImagePreview(); return; }
 	let b = e.target.closest("[data-action]");
 	if (!b) return;
 	let a = b.dataset.action,
@@ -1984,6 +2124,8 @@ if (firebaseConfig.apiKey.startsWith("PASTE")) {
 }
 
 document.addEventListener("visibilitychange", () => {
+	if (connected && presenceReady && connectionRef)
+		set(connectionRef, document.hidden ? "background" : true).catch(console.warn);
 	if (!document.hidden) {
 		drawChat();
 		cleanChats();
