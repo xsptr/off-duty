@@ -8,6 +8,8 @@ Paket ini adalah source lengkap terbaru, digabung dari `On-Duty-Off-Topic-Catata
 - Catatan tampil otomatis sebagai pop-up sekali pada akun penerima ketika aplikasi terhubung. Pengirim tidak melihat pop-up kirimannya sendiri. Penerima bisa memilih jawaban dan tombol akhir membuka tautan panggilan suara.
 - Tampilan catatan memakai oranye hangat, siluet bulan dan bintang, tetap sama pada semua waktu.
 - Tema aplikasi mengikuti sapaan WIB: Ohayou 05.00–10.59, Konnichiwa 11.00–17.59, Konbanwa 18.00–04.59. Ikon dan kartu sapaan ikut berubah. Waktu memakai offset server Firebase yang sudah ada.
+- Navigasi lima menu selalu terlihat di bawah layar. Beranda menampilkan tombol chat langsung pada teman, sesi pending/aktif, dan empat game pilihan. Daftar game ditampilkan sebagai baris.
+- Inbox hanya menampilkan nudge dan catatan pribadi yang benar-benar dikirim teman, terbaru di atas dengan waktu relatif. Notifikasi chat, undangan game, giliran, dan hasil tetap berada di halaman **Notifications** lewat ikon lonceng. Undangan game juga terlihat sebagai sesi di Home dan Games. Tidak ada pesan contoh yang disisipkan ke database. Kartu statistik atas mengikuti gaya mockup.
 
 ## Pemasangan
 
@@ -20,6 +22,6 @@ Paket ini adalah source lengkap terbaru, digabung dari `On-Duty-Off-Topic-Catata
 
 1. Akun A: People → ✳ Kirim catatan → tempel tautan `https://call.whatsapp.com/voice/...` → Kirim catatan. Akun B: saat aplikasi terhubung, pop-up muncul tanpa refresh.
 2. Tutup dan buka ulang akun B: catatan yang sudah dibuka tidak muncul lagi. Akun B juga dapat mengirim catatan balik ke A.
-3. Buka game, chat, notifikasi, dan statistik pada kedua akun. Pastikan data lama masih ada. Ikon dan sapaan harus sesuai WIB.
+3. Buka Home, Games, Inbox, Notifications, Report, chat, dan ruang game pada kedua akun. Pastikan menu bawah tetap terlihat, tombol chat berfungsi, data lama masih ada, dan ikon serta sapaan sesuai WIB. Kirim nudge untuk memeriksa Inbox dan buat undangan game untuk memeriksa Notifications. Waktu relatif pada kedua halaman berubah tanpa refresh.
 
 Firebase Spark tetap dipakai tanpa Cloud Functions. Tidak ada migrasi atau penghapusan database. Paket ini tidak memuat kredensial atau tautan panggilan pribadi. Tautan harus diisikan saat mengirim catatan.

@@ -1,3 +1,10 @@
+# 2026-12-15 — Tata letak After Hours
+
+- Menetapkan navigasi lima menu di dasar layar dengan safe area ponsel.
+- Beranda menampilkan chat langsung ke teman, sesi pending/aktif, dan game pilihan yang membuka pengaturan undangan.
+- Inbox menampilkan nudge dan catatan pribadi, terbaru di atas dengan waktu relatif. Notifikasi chat, game, giliran, dan hasil tetap di halaman Notifications. Daftar game dan ringkasan statistik memakai gaya mockup.
+- Database Rules, akun, dan data game tidak berubah dari paket gabungan tema serta undangan sebelumnya.
+
 # 2026-12-15 — Tema waktu dan catatan pribadi
 
 - Menggabungkan undangan pop-up sekali lihat untuk penerima dengan tema otomatis pagi, siang, dan malam WIB.

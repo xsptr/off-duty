@@ -199,6 +199,28 @@ const alertTTL = a => (socialTypes.includes(a.type) ? CHAT_TTL : DAY);
 const liveAlerts = () => list(alerts).filter(([k, a]) => clockReady && a.at > serverNow() - alertTTL(a));
 const unread = () => liveAlerts().filter(([k, a]) => !a.readAt).length;
 const unreadPeer = u => liveAlerts().filter(([k, a]) => a.type === "chat" && a.from === u && !a.readAt).length;
+function relativeTime(timestamp) {
+	if (!Number.isFinite(Number(timestamp)) || Number(timestamp) <= 0) return "Waktu belum tersedia";
+	const seconds = Math.max(0, Math.floor((serverNow() - Number(timestamp)) / 1000));
+	if (seconds < 60) return "Baru saja";
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return `${minutes} menit lalu`;
+	const hours = Math.floor(minutes / 60);
+	if (hours < 24) return `${hours} jam lalu`;
+	const days = Math.floor(hours / 24);
+	return days < 7 ? `${days} hari lalu` : new Date(Number(timestamp)).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+}
+function updateRelativeTimes() {
+	for (const time of el.querySelectorAll("time[data-relative-at]")) time.textContent = relativeTime(Number(time.dataset.relativeAt));
+}
+const notificationTitles = {
+	chat: "Pesan baru", nudge: "Sapaan kecil", note: "Catatan pribadi", invite: "Ajakan bermain",
+	rematch: "Main lagi?", accept: "Undangan diterima", turn: "Giliran bermain",
+	answered: "Jawaban masuk", result: "Hasil permainan", achievement: "Pencapaian baru"
+};
+function notificationCard(k, a) {
+	return `<article class="inbox-card ${a.readAt ? "" : "unread"}"><div class="inbox-card-head"><b>${esc(notificationTitles[a.type] || "Aktivitas baru")}</b><time data-relative-at="${Number(a.at) || 0}">${esc(relativeTime(a.at))}</time></div><p>${esc(a.from === uid ? "Aktivitasmu" : name(a.from))} · ${esc(alertText[a.type] || "Ada kabar baru.")}</p>${btn("Buka", "readAlert", k, "inbox-open")}</article>`;
+}
 const allowedAlert = t =>
 	prefs[
 		["invite", "rematch", "accept"].includes(t) ? "invite" : ["turn", "answered", "result"].includes(t) ? "activity" : t
@@ -1091,7 +1113,7 @@ async function join(user) {
 		applyTimeTheme();
 		clockReady = true;
 		tryOpenSurprise();
-		if (screen === "home") render();
+		if (["home", "inbox", "notifications"].includes(screen)) render();
 		drawChat();
 		cleanChats();
 		maintenance();
@@ -1099,6 +1121,7 @@ async function join(user) {
 	chatTimer = setInterval(() => {
 		applyTimeTheme();
 		if (screen === "home" && homeGreeting !== greetingFor(serverNow())) render();
+		if (screen === "inbox" || screen === "notifications") updateRelativeTimes();
 		drawChat();
 		cleanChats();
 		maintenance();
@@ -1244,6 +1267,12 @@ function sessionCard(id, s) {
 		} · ${esc(s.status)}${s.mode ? ` · ${esc(modeLabels[s.mode] || s.mode)}` : ""}</div></div></div>${state === "invited" ? (s.mode === "flirty" ? '<p class="muted">Tema teasing: terima hanya jika nyaman. Kamu bisa menolak undangan.</p>' : "") + btn("Accept", "accept", id, "full") + btn("Decline", "decline", id, "secondary full") : btn("Open session", "open", id, "secondary full")}`
 	);
 }
+function homeSessionCard(id, s) {
+	if (!s || expired(s) || !["pending", "active"].includes(s.status) || s.members?.[uid] === "declined") return "";
+	const invited = s.members?.[uid] === "invited";
+	const peers = ids(s).filter(u => u !== uid).map(name).map(esc).join(", ") || "Solo";
+	return `<article class="home-session"><div class="home-session-top"><span class="session-label">${invited ? "Undangan untukmu" : s.status === "active" ? "Sesi berlangsung" : "Menunggu teman"}</span><span class="session-icon" aria-hidden="true">${esc(games[s.type]?.icon || "🎮")}</span></div><h3>${esc(games[s.type]?.name || "Game")}</h3><p>${peers}${s.mode ? ` · ${esc(modeLabels[s.mode] || s.mode)}` : ""}</p>${invited && s.mode === "flirty" ? '<p class="muted">Tema teasing: terima hanya jika nyaman.</p>' : ""}<div class="home-session-actions">${invited ? btn("Terima", "accept", id, "home-cta") + btn("Tolak", "decline", id, "secondary") : btn("Lanjutkan", "open", id, "home-cta")}</div></article>`;
+}
 function gameWheelView() {
 	const options = wheelCandidates(games, playableGames);
 	const step = 360 / options.length;
@@ -1287,27 +1316,17 @@ function render() {
 	if (error) html += `<p class="error">${esc(error)}</p>`;
 	if (screen === "home") {
 		homeGreeting = greetingFor(serverNow());
-		html += `<div class="hero home-hero">${homeSky(timeTheme)}${heading("Questionable productivity club", `${homeGreeting}, ${name(uid)}!`)}<div class="row between"><span>Responsibility: active.</span><span style="font-size:40px">🐱</span></div></div><h2>The usual suspects.</h2><div class="grid">${list(
-			people
-		)
-			.map(([u, p]) =>
-				card(
-					`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}${u === uid ? " (you)" : ""}</b><div class="muted">${presenceIndicator(u)} ${esc(p.status || statuses[0])}</div></div></div>`
-				)
-			)
-			.join("")}</div><h2>Your games.</h2>${
-			Object.entries(sessions)
-				.map(([id, s]) => sessionCard(id, s))
-				.join("") || '<p class="muted">No unnecessary activities yet.</p>'
-		}${btn("＋ Start a game", "nav", "games", "full")}`;
+		const peers = list(people).filter(([u]) => u !== uid);
+		const ongoing = list(sessions).filter(([, s]) => s && ["pending", "active"].includes(s.status)).sort((a, b) => (b[1].lastActivity || b[1].createdAt || 0) - (a[1].lastActivity || a[1].createdAt || 0)).map(([id, s]) => homeSessionCard(id, s)).filter(Boolean);
+		html += `<div class="hero home-hero">${homeSky(timeTheme)}${heading("Questionable productivity club", `${homeGreeting}, ${name(uid)}!`)}<p class="home-intro">Ada waktu sebentar? Pilih sesuatu yang seru untuk dimainkan bersama.</p></div><div class="home-section-head"><h2>The usual suspects.</h2>${btn("Lihat semua", "nav", "people", "section-link")}</div><div class="home-people">${peers.length ? peers.map(([u, p]) => `<article class="home-person"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}</b><div class="muted">${presenceIndicator(u)} ${esc(p.status || statuses[0])}</div></div><button class="home-chat" type="button" data-action="chat" data-arg="${esc(u)}" aria-label="Kirim pesan ke ${esc(p.name)}">✉</button></article>`).join("") : '<p class="muted">Belum ada teman yang terhubung.</p>'}</div><div class="home-section-head"><h2>Masih ada giliran.</h2><small>${ongoing.length} sesi aktif</small></div>${ongoing.length ? ongoing.join("") : '<p class="muted">Belum ada permainan yang menunggu.</p>'}<div class="home-section-head"><h2>Pilih suasananya.</h2>${btn("Semua game", "nav", "games", "section-link")}</div><div class="home-game-grid">${["snake", "kotoba", "sync", "reply"].filter(k => playableGames.includes(k) && games[k]).map(k => [k, games[k]]).map(([k, g]) => `<button class="home-game-tile" data-action="choose" data-arg="${esc(k)}"><span aria-hidden="true">${esc(g.icon)}</span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></button>`).join("")}</div>`;
 	}
 	if (screen === "games") {
 		html += heading("Choose your distraction", "Pick a game.");
 		html += gameWheelView();
-		html += `<div class="grid">${list(games).filter(([k]) => playableGames.includes(k))
+		html += `<div class="game-list">${list(games).filter(([k]) => playableGames.includes(k))
 			.map(
 				([k, g]) =>
-					`<button class="tile" data-action="choose" data-arg="${k}"><span>${g.icon}</span>${g.name}<div class="muted">${g.min}–${g.max} players</div></button>`
+					`<button class="tile game-list-row" data-action="choose" data-arg="${esc(k)}"><span class="game-list-icon">${esc(g.icon)}</span><span class="game-list-copy"><b>${esc(g.name)}</b><small>${esc(g.desc)} · ${g.min}–${g.max} pemain</small></span><span class="game-list-arrow" aria-hidden="true">›</span></button>`
 			)
 			.join("")}</div><h2 style="margin-top:24px">My sessions</h2>${list(sessions)
 			.map(([id, s]) => sessionCard(id, s))
@@ -1369,29 +1388,19 @@ function render() {
 			`<form id="note"><label>Private note</label><textarea name="message" maxlength="240" required></textarea><button class="full">Send note</button></form>`;
 	}
 	if (screen === "inbox") {
-		html += heading("Incoming distractions", "Inbox.");
-		html += list(sessions)
-			.filter(([id, s]) => s?.members?.[uid] === "invited")
-			.map(([id, s]) => sessionCard(id, s))
-			.join("");
-		html +=
-			list(inbox)
-				.filter(([id, m]) => !clockReady || m.at > serverNow() - CHAT_TTL)
-				.reverse()
-				.map(([id, m]) =>
-					card(
-						`<b>${esc(name(m.from))}</b><p>${esc(m.text)}</p><small>${m.at ? new Date(m.at).toLocaleString("id-ID") : ""}</small>${btn("Dismiss", "dismiss", id, "secondary full")}`
-					)
-				)
-				.join("") || '<p class="muted">No messages.</p>';
+		const notes = list(inbox)
+			.filter(([, m]) => m && (!m.type || ["nudge", "note"].includes(m.type)) && (!clockReady || m.at > serverNow() - CHAT_TTL))
+			.sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+		html += heading("Little interruptions", "Inbox.", "Nudge dan catatan pribadi dari teman.");
+		html += notes.length
+			? `<div class="inbox-feed">${notes.map(([id, m]) => `<article class="inbox-card"><div class="inbox-card-head"><b>${m.type === "note" ? "Catatan pribadi" : "Nudge"} · ${esc(name(m.from))}</b><time data-relative-at="${Number(m.at) || 0}">${esc(relativeTime(m.at))}</time></div><p>${esc(m.text)}</p>${btn("Hapus", "dismiss", id, "secondary")}</article>`).join("")}</div>`
+			: '<p class="muted">Belum ada nudge atau catatan pribadi.</p>';
 	}
 	if (screen === "ranks") {
 		let t = stats.totals || counters();
 		html +=
 			heading("Permanent statistics", "Gabut report.") +
-			card(
-				`<h1>${t.points} pts</h1><p>${t.games} games · ${t.wins} wins · ${t.losses} losses · ${t.draws} draws</p><p>${t.streak} win streak · best ${t.longest}</p>${Object.keys(pendingStats).length ? "<small>New results are being synchronized.</small>" : ""}`
-			) +
+			`<section class="report-summary"><small>TOTAL POINTS</small><strong>${t.points}</strong><p>${t.losses} losses · ${t.draws} draws · best streak ${t.longest}</p>${Object.keys(pendingStats).length ? "<small>New results are being synchronized.</small>" : ""}</section><div class="report-metrics"><div><b>${t.games}</b><small>games</small></div><div><b>${t.wins}</b><small>wins</small></div><div><b>${t.streak}</b><small>streak</small></div></div>` +
 			`<h2>Daily leaderboard · WIB</h2>` +
 			rankView(true) +
 			`<h2>Lifetime leaderboard</h2>` +
@@ -1421,14 +1430,7 @@ function render() {
 		html +=
 			heading("Unnecessary interruptions", "Notifications.") +
 			(items.length
-				? btn("Clear all notifications", "clearAlerts", "", "secondary full") +
-					items
-						.map(([k, a]) =>
-							card(`<b>${esc(name(a.from))} · ${esc(alertText[a.type] || a.type)}</b>
-					<p>${a.readAt ? "Read" : "New"} · ${new Date(a.at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</p>
-					${btn("Open", "readAlert", k)}`)
-						)
-						.join("")
+				? btn("Clear all notifications", "clearAlerts", "", "secondary full") + `<div class="inbox-feed">${items.map(([k, a]) => notificationCard(k, a)).join("")}</div>`
 				: '<p class="muted">No notifications.</p>');
 	}
 
@@ -1442,7 +1444,7 @@ function render() {
 				""
 			)}${btn("Question Lab", "nav", "questions", "secondary full")}${btn("Logout", "logout", "", "secondary full")}`;
 	}
-	html += `<nav>${[
+	html += `<nav class="bottom-nav" aria-label="Navigasi utama">${[
 		["home", "⌂", "Home"],
 		["games", "♟", "Games"],
 		["people", "♧", "People"],
