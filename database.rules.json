@@ -32,6 +32,20 @@
         }
       }
     },
+    "specialInvites": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to && root.child('members').child($to).child('active').val() === true",
+        "$id": {
+          ".write": "auth != null && root.child('members').child(auth.uid).child('active').val() === true && ((!data.exists() && newData.exists() && auth.uid !== $to && root.child('members').child($to).child('active').val() === true && newData.child('from').val() === auth.uid && !newData.child('openedAt').exists()) || (data.exists() && auth.uid === $to && ((newData.exists() && !data.child('openedAt').exists() && newData.child('openedAt').isNumber() && newData.child('openedAt').val() >= now - 300000 && newData.child('openedAt').val() <= now + 300000 && newData.child('from').val() === data.child('from').val() && newData.child('sentAt').val() === data.child('sentAt').val() && newData.child('callLink').val() === data.child('callLink').val()) || !newData.exists())))",
+          ".validate": "newData.hasChildren(['from','sentAt','callLink'])",
+          "from": { ".validate": "newData.isString() && newData.val() !== $to && root.child('members').child(newData.val()).child('active').val() === true" },
+          "sentAt": { ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : newData.val() === now)" },
+          "callLink": { ".validate": "newData.isString() && newData.val().length <= 160 && newData.val().matches(/^https:\\/\\/call[.]whatsapp[.]com\\/voice\\/[A-Za-z0-9]+$/)" },
+          "openedAt": { ".validate": "newData.isNumber() && !data.exists() && newData.val() >= now - 300000 && newData.val() <= now + 300000" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "userSessions": {
       "$uid": {
         ".read": "auth != null && root.child('members').child(auth.uid).child('active').val() === true && auth.uid === $uid",

@@ -1,3 +1,11 @@
+# Private note invitation — 15 December 2026
+
+- Copy all matching site files from this ZIP to your current repository. Preserve the existing `assets/config.js`; it is not in the ZIP. Publish `database.rules.json` separately in Firebase Console → Realtime Database → Rules before testing the invitation.
+- From People, select **Kirim catatan** next to the intended recipient, paste a WhatsApp **voice call link**, then send. The sender never receives this pop-up.
+- The recipient sees the interactive note once after signing in or while already online. The app marks it opened transactionally and removes its record. Closing the pop-up consumes that invitation; sending a new one creates a new pop-up.
+- The final button opens the WhatsApp call link. WhatsApp may still require the recipient to tap **Join**. Keep the call link private and refresh it if it expires.
+- Test with two accounts: send while the other is offline, sign in on the other account, finish or close the note, refresh, and confirm the note does not return. Repeat with the other account open and with two recipient devices if available.
+
 # Chat photo and send button — 11 December 2026
 
 - This package includes the presence indicator update. Replace all matching repository files, keep your current `assets/config.js`, and publish `database.rules.json` in Firebase Console → Realtime Database → Rules.

@@ -1,3 +1,18 @@
+# 2026-12-15 — Tema waktu dan catatan pribadi
+
+- Menggabungkan undangan pop-up sekali lihat untuk penerima dengan tema otomatis pagi, siang, dan malam WIB.
+- Ikon header serta siluet kartu sapaan mengikuti waktu; pop-up catatan memakai warna oranye dan siluet bulan serta bintang.
+- Berkas `database.rules.json` mencakup akses catatan antaranggota. Data dan akun lama tetap digunakan.
+
+# Catatan pribadi satu kali — 2026-12-15
+
+- Menambahkan tombol **Kirim catatan** pada profil lawan bicara di People. Pengirim memasukkan tautan panggilan suara WhatsApp saat mengirim.
+- Hanya akun penerima yang membaca undangan tersebut. Ia melihat catatan interaktif satu kali ketika membuka aplikasi atau saat pesan tiba; pengirim tidak melihat pop-up.
+- Status dibuka dikunci dengan transaksi agar dua perangkat penerima tidak menampilkan pop-up yang sama, lalu undangan dihapus dari database.
+- Alur catatan memakai redaksi santai dari mockup, dengan tombol akhir **Lanjut cerita sebentar** yang membuka tautan panggilan suara WhatsApp.
+- Rules membatasi siapa yang dapat mengirim, membaca, menandai dibuka, dan menghapus undangan. Akun, game, chat, statistik, serta data lama tetap dipertahankan.
+- Entry JS/CSS menggunakan `v=20261215-1` untuk menyegarkan cache ponsel.
+
 # Foto dan tombol kirim chat — 2026-12-11
 
 - Chat penuh dan chat mengambang menerima satu foto per pesan, dengan teks keterangan opsional dan pratinjau sebelum dikirim.

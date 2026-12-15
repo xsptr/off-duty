@@ -5,3 +5,8 @@ export function greetingFor(timestamp) {
 	if (hour >= 11 && hour < 18) return "Konnichiwa";
 	return "Konbanwa";
 }
+
+export function themeFor(timestamp) {
+	const greeting = greetingFor(timestamp);
+	return greeting === "Ohayou" ? "morning" : greeting === "Konnichiwa" ? "day" : "night";
+}

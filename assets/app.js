@@ -1,12 +1,13 @@
 import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js?v=20261210-9";
 import { playableGames, gentleGames } from "./new-games.js?v=20261210-9";
 import { wheelCandidates, chooseWheel, wheelAngle } from "./game-wheel.js";
-import { greetingFor } from "./greeting.js";
+import { greetingFor, themeFor } from "./greeting.js?v=20261215-2";
 import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.js?v=20261210-9";
 import { ladders, snakes, prompts, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js";
 import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-9";
 import { modesFor, poolFor, choosePool, questionCountForSession, selectionFieldsForSession, customData, customLabel } from "./questions.js?v=20261210-9";
 import { firebaseConfig, avatars, statuses } from "./config.js";
+import { showSurprise, closeSurprise, surpriseIsOpen, safeCallLink } from "./surprise.js?v=20261215-3";
 import {
 	games,
 	choices,
@@ -80,6 +81,9 @@ let auth,
 	connected = false,
 	connectionRef = null,
 	presenceReady = false,
+	specialInvites = {},
+	specialPeer = "",
+	specialClaiming = false,
 	notice = "";
 let stats = {},
 	statsReady = false,
@@ -568,6 +572,28 @@ let chatPeer = "",
 	cleaning = false,
 	chatClearing = false;
 const serverNow = () => Date.now() + serverOffset;
+const timeIcons = {
+	morning: { symbol: "☀", label: "Pagi", color: "#fff8ed" },
+	day: { symbol: "✺", label: "Siang", color: "#f8f7ef" },
+	night: { symbol: "☾", label: "Malam", color: "#1c2333" }
+};
+function applyTimeTheme() {
+	const theme = themeFor(serverNow());
+	document.documentElement.dataset.timeTheme = theme;
+	const color = document.querySelector('meta[name="theme-color"]');
+	if (color) color.content = timeIcons[theme].color;
+	const icon = document.querySelector(".time-brand-icon");
+	if (icon) icon.textContent = timeIcons[theme].symbol;
+	return theme;
+}
+function homeSky(theme) {
+	const scenes = {
+		morning: '<circle cx="86" cy="51" r="22" fill="none" stroke="currentColor" stroke-width="4"/><path d="M86 12v12m0 54v12M47 51h12m54 0h12M58 23l9 9m38 38 9 9m0-56-9 9M67 70l-9 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M11 92h109" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+		day: '<circle cx="86" cy="50" r="26" fill="none" stroke="currentColor" stroke-width="4"/><path d="M86 8v10m0 64v10M44 50h10m64 0h10M56 20l8 8m44 44 8 8m0-60-8 8M64 72l-8 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+		night: '<path d="M94 12a37 37 0 1 0 29 58A43 43 0 0 1 94 12Z" fill="currentColor"/><path d="M24 12l3 9 9 3-9 3-3 9-3-9-9-3 9-3 3-9ZM45 57l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6ZM11 69l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5 1.5-5Z" fill="currentColor"/>'
+	};
+	return `<svg class="home-sky" viewBox="0 0 132 110" aria-hidden="true" focusable="false">${scenes[theme]}</svg>`;
+}
 const chatPath = (a, b) => "chats/" + [a, b].sort().join("/");
 function positionRoomChat() {
 	if (!roomChatEl || !window.visualViewport) return;
@@ -901,6 +927,10 @@ const watch = (p, fn) => {
 	return off;
 };
 const stop = () => {
+	closeSurprise(false);
+	specialInvites = {};
+	specialPeer = "";
+	specialClaiming = false;
 	if (wheelTimer) clearTimeout(wheelTimer);
 	wheelTimer = null;
 	wheelSpinning = false;
@@ -964,6 +994,30 @@ function portalView() {
 	document.body.classList.add("locked");
 	el.innerHTML = `<section class="portal fade"><div class="card center"><img src="assets/lock.svg" width="64" alt=""><div class="eyebrow">Restricted access</div><h1>Private access.</h1><p class="muted">${portal === "register" ? "Invitation-only registration." : "Enter your credentials to continue."}</p><form id="access" style="text-align:left">${portal === "register" ? `<label>Invitation code</label><input name="invite" inputmode="numeric" pattern="[0-9]{12}" required maxlength="12" autocomplete="off"><label>Display name</label><input name="display" required maxlength="30"><label>Avatar</label><select name="avatar">${avatars.map(a => `<option>${a}</option>`).join("")}</select>` : ""}<label>Username</label><input name="username" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" autocapitalize="none" autocomplete="username"><label>Private code</label><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{8,16}" minlength="8" maxlength="16" required autocomplete="${portal === "register" ? "new-password" : "current-password"}"><p class="muted">8–16 digit angka. Gunakan angka acak.</p>${error ? `<p class="error">${esc(error)}</p>` : ""}<button class="full" ${busy ? "disabled" : ""}>${portal === "register" ? "Create account" : "Continue"}</button></form>${btn(portal === "register" ? "Back to login" : "I have an invitation code", "portal", "", "secondary full")}</div><p class="footer">Authorized visitors only.</p></section>`;
 }
+async function tryOpenSurprise() {
+	if (!uid || !me || !connected || !clockReady || specialClaiming || surpriseIsOpen()) return;
+	const pending = Object.entries(specialInvites)
+		.filter(([, invite]) => invite && !invite.openedAt && safeCallLink(invite.callLink))
+		.sort((a, b) => (a[1].sentAt || 0) - (b[1].sentAt || 0));
+	if (!pending.length) return;
+	specialClaiming = true;
+	const self = uid, [key] = pending[0], path = R("specialInvites/" + self + "/" + key);
+	try {
+		const claim = await runTransaction(path, old => {
+			if (!old || old.openedAt) return;
+			return { ...old, openedAt: serverNow() };
+		}, { applyLocally: false });
+		if (claim.committed && uid === self && me) {
+			const invite = claim.snapshot.val();
+			showSurprise(invite.callLink, name(invite.from), tryOpenSurprise);
+			set(path, null).catch(e => console.warn("Note cleanup:", e.code || e.message));
+		}
+	} catch (e) {
+		console.warn("Note delivery:", e.code || e.message);
+	} finally {
+		specialClaiming = false;
+	}
+}
 async function join(user) {
 	stop();
 	uid = user.uid;
@@ -1011,6 +1065,10 @@ async function join(user) {
 		render();
 	});
 	watch("notifications/" + uid, alertUpdate);
+	watch("specialInvites/" + uid, v => {
+		specialInvites = v || {};
+		tryOpenSurprise();
+	});
 	watch("notificationPreferences/" + uid, v => {
 		prefs = { ...defaultPrefs, ...v };
 		render();
@@ -1030,13 +1088,16 @@ async function join(user) {
 	});
 	watch(".info/serverTimeOffset", v => {
 		serverOffset = Number(v) || 0;
+		applyTimeTheme();
 		clockReady = true;
+		tryOpenSurprise();
 		if (screen === "home") render();
 		drawChat();
 		cleanChats();
 		maintenance();
 	});
 	chatTimer = setInterval(() => {
+		applyTimeTheme();
 		if (screen === "home" && homeGreeting !== greetingFor(serverNow())) render();
 		drawChat();
 		cleanChats();
@@ -1062,6 +1123,7 @@ async function join(user) {
 	watch(".info/connected", v => {
 		connected = !!v;
 		if (v) {
+			tryOpenSurprise();
 			cleanChats();
 			maintenance();
 			const refForConnection = push(R("presence/" + uid));
@@ -1206,6 +1268,7 @@ function kotobaBankView() {
 		(filtered.length > kotobaVisible ? btn("Tampilkan lebih banyak", "kotobaMore", "", "secondary full") : "");
 }
 function render() {
+	const timeTheme = applyTimeTheme();
 	if (!me || !uid) {
 		portalView();
 		return;
@@ -1219,12 +1282,12 @@ function render() {
 		}
 	}
 	document.body.classList.remove("locked");
-	let html = `<header><div><strong>on duty, off topic.</strong><div class="muted">${connected ? "Connected" : "Reconnecting…"}</div></div>${btn("🔔 " + unread(), "nav", "notifications")}${btn(face(uid) + " Profile", "nav", "profile")}</header>`;
+	let html = `<header><div class="time-brand"><span class="time-brand-icon" aria-hidden="true">${timeIcons[timeTheme].symbol}</span><div><strong>on duty, off topic.</strong><div class="muted">${connected ? "Connected" : "Reconnecting…"}</div></div></div>${btn("🔔 " + unread(), "nav", "notifications")}${btn(face(uid) + " Profile", "nav", "profile")}</header>`;
 	if (notice) html += `<div class="notice">${esc(notice)}</div>`;
 	if (error) html += `<p class="error">${esc(error)}</p>`;
 	if (screen === "home") {
 		homeGreeting = greetingFor(serverNow());
-		html += `<div class="hero">${heading("Questionable productivity club", `${homeGreeting}, ${name(uid)}!`)}<div class="row between"><span>Responsibility: active.</span><span style="font-size:40px">🐱</span></div></div><h2>The usual suspects.</h2><div class="grid">${list(
+		html += `<div class="hero home-hero">${homeSky(timeTheme)}${heading("Questionable productivity club", `${homeGreeting}, ${name(uid)}!`)}<div class="row between"><span>Responsibility: active.</span><span style="font-size:40px">🐱</span></div></div><h2>The usual suspects.</h2><div class="grid">${list(
 			people
 		)
 			.map(([u, p]) =>
@@ -1290,10 +1353,14 @@ function render() {
 			.filter(([u]) => u !== uid)
 			.map(([u, p]) =>
 				card(
-					`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}</b><div class="muted">${esc(p.status)}</div></div></div><div class="people-actions">${btn("Chat" + (unreadPeer(u) ? " (" + unreadPeer(u) + ")" : ""), "chat", u)}${btn("Nudge", "nudge", u)}${btn("VS", "versus", u)}</div>`
+					`<div class="row"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}</b><div class="muted">${esc(p.status)}</div></div></div><div class="people-actions">${btn("Chat" + (unreadPeer(u) ? " (" + unreadPeer(u) + ")" : ""), "chat", u)}${btn("Nudge", "nudge", u)}${btn("VS", "versus", u)}${btn("✳ Kirim catatan", "surpriseInvite", u)}</div>`
 				)
 			)
 			.join("");
+	}
+	if (screen === "surpriseSend") {
+		html += btn("← People", "nav", "people") + heading("A little detour", "Kirim catatan.", `Untuk ${name(specialPeer)} · hanya dia yang akan melihatnya.`) +
+			card(`<p>Siapkan tautan panggilan suara dari WhatsApp → Panggilan → Buat tautan panggilan. Catatan muncul sekali pada akun penerima.</p><form id="surprise-form"><label for="surprise-link">Tautan panggilan suara</label><input id="surprise-link" type="url" name="callLink" required maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://call.whatsapp.com/voice/..."><button class="full" ${busy ? "disabled" : ""}>Kirim catatan</button></form><small>Tautan hanya dibaca oleh penerima dan dihapus setelah catatan dibuka.</small>`);
 	}
 	if (screen === "nudge") {
 		html += heading("No particular reason", "Send a distraction.", name(gameId));
@@ -1678,6 +1745,18 @@ el.addEventListener("submit", e => {
 				throw e;
 			}
 		});
+	} else if (e.target.id === "surprise-form") {
+		act(async () => {
+			const link = safeCallLink(String(f.callLink || "").trim());
+			const peer = specialPeer;
+			if (!link || !peer || peer === uid || !people[peer] || !connected) throw Error("Tautan atau penerima tidak valid. Gunakan tautan panggilan suara WhatsApp.");
+			const key = push(R("specialInvites/" + peer)).key;
+			await set(R("specialInvites/" + peer + "/" + key), { from: uid, callLink: link, sentAt: serverTimestamp() });
+			document.activeElement?.blur();
+			specialPeer = "";
+			screen = "people";
+			notice = "Catatan terkirim. Hanya penerima yang akan melihatnya.";
+		});
 	} else if (e.target.id === "profile") {
 		act(async () => {
 			await set(R("profiles/" + uid), { name: f.name.trim(), avatar: f.avatar, status: f.status });
@@ -1749,6 +1828,13 @@ el.addEventListener("click", e => {
 	}
 	if (!me) return;
 	if (handleChatAction(a, x)) return;
+	if (a === "surpriseInvite") {
+		if (!x || x === uid || !people[x]) return;
+		specialPeer = x;
+		screen = "surpriseSend";
+		render();
+		return;
+	}
 	if (a === "spinWheel") {
 		if (wheelSpinning) return;
 		const options = wheelCandidates(games, playableGames);
@@ -2124,6 +2210,8 @@ if (firebaseConfig.apiKey.startsWith("PASTE")) {
 }
 
 document.addEventListener("visibilitychange", () => {
+	applyTimeTheme();
+	if (!document.hidden && screen === "home" && homeGreeting !== greetingFor(serverNow())) render();
 	if (connected && presenceReady && connectionRef)
 		set(connectionRef, document.hidden ? "background" : true).catch(console.warn);
 	if (!document.hidden) {
