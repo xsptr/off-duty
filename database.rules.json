@@ -172,6 +172,19 @@
         }
       }
     },
+    "typing": {
+      "$a": {
+        "$b": {
+          ".read": "auth != null && root.child('members').child(auth.uid).child('active').val() === true && ($a === auth.uid || $b === auth.uid) && $a !== $b",
+          "$uid": {
+            "$session": {
+              ".write": "auth != null && root.child('members').child(auth.uid).child('active').val() === true && ($a === auth.uid || $b === auth.uid) && $a !== $b && ((auth.uid === $uid && (!newData.exists() || (root.child('members').child($a).child('active').val() === true && root.child('members').child($b).child('active').val() === true))) || (!newData.exists() && data.isNumber() && data.val() <= now - 30000))",
+              ".validate": "newData.isNumber() && newData.val() === now"
+            }
+          }
+        }
+      }
+    },
     "chats": {
       "$a": {
         "$b": {

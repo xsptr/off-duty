@@ -586,6 +586,13 @@ let chatPeer = "",
 	chatImageError = "",
 	chatImageRequest = 0,
 	chatOff = null,
+	typingOff = null,
+	typingRef = null,
+	typingReady = false,
+	peerTyping = {},
+	typingIdleTimer = null,
+	typingDisplayTimer = null,
+	lastTypingWrite = 0,
 	roomChatEl = null,
 	chatError = "",
 	chatTimer = null,
@@ -617,12 +624,81 @@ function homeSky(theme) {
 	return `<svg class="home-sky" viewBox="0 0 132 110" aria-hidden="true" focusable="false">${scenes[theme]}</svg>`;
 }
 const chatPath = (a, b) => "chats/" + [a, b].sort().join("/");
+const typingPath = (a, b) => "typing/" + [a, b].sort().join("/");
+function drawTyping() {
+	const indicator = (roomChatEl || el).querySelector("#chat-typing");
+	if (!indicator) return;
+	const active = connected && clockReady && Object.values(peerTyping).some(at => Number.isFinite(Number(at)) && Number(at) > serverNow() - 7000 && Number(at) <= serverNow() + 3000);
+	indicator.hidden = !active;
+	if (active) indicator.setAttribute("aria-label", `${name(chatPeer)} sedang mengetik`);
+	else indicator.removeAttribute("aria-label");
+}
+function clearTyping() {
+	clearTimeout(typingIdleTimer);
+	typingIdleTimer = null;
+	lastTypingWrite = 0;
+	const activeRef = typingRef;
+	return activeRef && connected ? set(activeRef, null).catch(() => {}) : Promise.resolve();
+}
+function publishTyping() {
+	if (!typingReady || !typingRef || !chatPeer || !connected || document.hidden) return;
+	const now = Date.now();
+	if (now - lastTypingWrite < 2000) return;
+	lastTypingWrite = now;
+	set(typingRef, serverTimestamp()).catch(() => { lastTypingWrite = 0; });
+}
+function onChatTypingInput(field) {
+	if (field?.id !== "chat-input") return;
+	if (!field.value.trim()) { clearTyping(); return; }
+	publishTyping();
+	clearTimeout(typingIdleTimer);
+	typingIdleTimer = setTimeout(clearTyping, 3000);
+}
+function armTyping() {
+	if (!typingRef || !connected) return;
+	const activeRef = typingRef;
+	typingReady = false;
+	onDisconnect(activeRef).remove().then(() => {
+		if (typingRef !== activeRef || !connected) return;
+		typingReady = true;
+		const draft = (roomChatEl || el).querySelector("#chat-input");
+		if (draft?.value.trim()) onChatTypingInput(draft);
+	}).catch(() => { if (typingRef === activeRef) typingReady = false; });
+}
+function subscribeTyping(peer) {
+	peerTyping = {};
+	typingOff = onValue(R(typingPath(uid, peer) + "/" + peer), snap => {
+		peerTyping = snap.val() || {};
+		if (connected && clockReady)
+			for (const [key, at] of Object.entries(peerTyping))
+				if (Number(at) < serverNow() - 30000) set(R(typingPath(uid, peer) + "/" + peer + "/" + key), null).catch(() => {});
+		drawTyping();
+	}, () => { peerTyping = {}; drawTyping(); });
+	typingRef = push(R(typingPath(uid, peer) + "/" + uid));
+	get(R(typingPath(uid, peer) + "/" + uid)).then(snap => {
+		for (const [key, at] of Object.entries(snap.val() || {}))
+			if (Number(at) < serverNow() - 30000) set(R(typingPath(uid, peer) + "/" + uid + "/" + key), null).catch(() => {});
+	}).catch(() => {});
+	clearInterval(typingDisplayTimer);
+	typingDisplayTimer = setInterval(drawTyping, 1000);
+	armTyping();
+}
 function positionRoomChat() {
 	if (!roomChatEl || !window.visualViewport) return;
 	roomChatEl.style.top = window.visualViewport.offsetTop + "px";
 	roomChatEl.style.height = window.visualViewport.height + "px";
 }
 function closeChat() {
+	const oldTypingRef = typingRef;
+	const removed = clearTyping();
+	if (typingOff) typingOff();
+	if (oldTypingRef) removed.finally(() => onDisconnect(oldTypingRef).cancel().catch(() => {}));
+	clearInterval(typingDisplayTimer);
+	typingOff = null;
+	typingRef = null;
+	typingReady = false;
+	peerTyping = {};
+	typingDisplayTimer = null;
 	if (chatOff) chatOff();
 	window.visualViewport?.removeEventListener("resize", positionRoomChat);
 	window.visualViewport?.removeEventListener("scroll", positionRoomChat);
@@ -650,6 +726,7 @@ function stopChat() {
 function subscribeChat(peer) {
 	closeChat();
 	chatPeer = peer;
+	subscribeTyping(peer);
 	chatOff = onValue(
 		R(chatPath(uid, peer)),
 		snap => {
@@ -669,7 +746,7 @@ function openChat(peer) {
 	render();
 }
 function chatComposer(room = false) {
-	return `<form id="chat-form" class="chat-form"><div id="chat-image-preview" class="chat-image-preview"></div><div class="chat-compose-row"><input id="chat-file" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label="Pilih foto"><label for="chat-file" class="chat-attach" title="Lampirkan foto" aria-label="Lampirkan foto">📷</label><label class="sr-only" for="chat-input">Pesan</label><textarea id="chat-input" name="message" maxlength="500" rows="1" enterkeyhint="enter" placeholder="${room ? "Tulis pesan…" : "Say something…"}"></textarea><button type="button" data-chat-send>${room ? "Kirim" : "Send"}</button></div></form>`;
+	return `<div id="chat-typing" class="chat-typing" role="status" aria-live="polite" hidden><span class="typing-bubble" aria-hidden="true"><i></i><i></i><i></i></span></div><form id="chat-form" class="chat-form"><div id="chat-image-preview" class="chat-image-preview"></div><div class="chat-compose-row"><input id="chat-file" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label="Pilih foto"><label for="chat-file" class="chat-attach" title="Lampirkan foto" aria-label="Lampirkan foto">📷</label><label class="sr-only" for="chat-input">Pesan</label><textarea id="chat-input" name="message" maxlength="500" rows="1" enterkeyhint="enter" placeholder="Tulis pesan…"></textarea><button type="button" data-chat-send>Kirim</button></div></form>`;
 }
 function chatImageValid(value) {
 	return typeof value === "string" && value.length <= CHAT_IMAGE_MAX && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
@@ -753,7 +830,7 @@ function openRoomChat(peer) {
 	subscribeChat(peer);
 	roomChatEl = document.createElement("div");
 	roomChatEl.className = "room-chat-overlay";
-	roomChatEl.innerHTML = `<div class="room-chat-backdrop" data-room-action="close" aria-hidden="true"></div><section class="room-chat-sheet" role="dialog" aria-modal="true" aria-label="Chat dengan ${esc(name(peer))}"><div class="room-chat-head"><div><b>Chat dengan ${esc(name(peer))} <span class="chat-peer-presence">${presenceIndicator(peer)}</span></b><small>Pesan berlaku 8 jam · percakapan privat kalian</small></div><button type="button" class="secondary" data-room-action="close" aria-label="Tutup chat">✕</button></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer(true)}<button type="button" class="room-chat-full" data-room-action="full">Buka chat penuh</button></section>`;
+	roomChatEl.innerHTML = `<div class="room-chat-backdrop" data-room-action="close" aria-hidden="true"></div><section class="room-chat-sheet" role="dialog" aria-modal="true" aria-label="Chat dengan ${esc(name(peer))}"><div class="room-chat-head"><span class="chat-head-avatar" aria-hidden="true">${esc(face(peer))}</span><div class="chat-head-copy"><b>${esc(name(peer))} <span class="chat-peer-presence">${presenceIndicator(peer)}</span></b><small>Pesan berlaku 8 jam · percakapan privat kalian</small></div><button type="button" class="secondary" data-room-action="close" aria-label="Tutup chat">✕</button></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer(true)}<button type="button" class="room-chat-full" data-room-action="full">Buka chat penuh</button></section>`;
 	document.body.append(roomChatEl);
 	document.body.classList.add("room-chat-open");
 	el.inert = true;
@@ -776,7 +853,7 @@ function openRoomChat(peer) {
 		e.target.value = "";
 		attachChatImage(file);
 	});
-	roomChatEl.addEventListener("input", e => resizeChatInput(e.target));
+	roomChatEl.addEventListener("input", e => { resizeChatInput(e.target); onChatTypingInput(e.target); });
 	roomChatEl.addEventListener("keydown", e => {
 		if (e.key === "Escape") { closeChat(); render(); }
 	});
@@ -786,6 +863,7 @@ function openRoomChat(peer) {
 	roomChatEl.querySelector('button[data-room-action="close"]')?.focus();
 	markChatRead();
 	drawChat();
+	drawTyping();
 	refreshChatImagePreview();
 	const pane = roomChatEl.querySelector("#chat-log");
 	if (pane) pane.scrollTop = pane.scrollHeight;
@@ -880,6 +958,7 @@ async function sendChat(form) {
 		alertPatch(peer, "chat", key, patch);
 		await update(R(), patch);
 		if (field.value.trim() === text) field.value = "";
+		if (!field.value.trim()) clearTyping();
 		resizeChatInput(field);
 		if (chatPeer === peer && chatImageDraft === image) { chatImageDraft = ""; chatImageError = ""; refreshChatImagePreview(); }
 		if (chatPeer === peer && chatReplyKey === replyKey) chatReplyKey = "";
@@ -1112,6 +1191,7 @@ async function join(user) {
 		serverOffset = Number(v) || 0;
 		applyTimeTheme();
 		clockReady = true;
+		drawTyping();
 		tryOpenSurprise();
 		if (["home", "inbox", "notifications"].includes(screen)) render();
 		drawChat();
@@ -1122,6 +1202,7 @@ async function join(user) {
 		applyTimeTheme();
 		if (screen === "home" && homeGreeting !== greetingFor(serverNow())) render();
 		if (screen === "inbox" || screen === "notifications") updateRelativeTimes();
+		drawTyping();
 		drawChat();
 		cleanChats();
 		maintenance();
@@ -1146,6 +1227,7 @@ async function join(user) {
 	watch(".info/connected", v => {
 		connected = !!v;
 		if (v) {
+			if (typingRef) armTyping();
 			tryOpenSurprise();
 			cleanChats();
 			maintenance();
@@ -1161,6 +1243,9 @@ async function join(user) {
 				})
 				.catch(console.warn);
 		} else {
+			typingReady = false;
+			peerTyping = {};
+			drawTyping();
 			presenceReady = false;
 			connectionRef = null;
 		}
@@ -1362,9 +1447,8 @@ function render() {
 	}
 	if (screen === "chat") {
 		html +=
-			btn("← People", "nav", "people") +
-			`<div class="eyebrow">Private conversation</div><h1 class="chat-peer-heading">${esc(name(chatPeer))} <span class="chat-peer-presence">${presenceIndicator(chatPeer)}</span></h1><p class="muted">Messages expire after 8 hours.</p>` +
-			`<div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer()}${btn("Clear chat for both players", "clearChat", "", "secondary full")}<p class="muted">Clear chat permanently deletes this conversation for both players. Expired messages are hidden; cleanup runs while a participant is online.</p>`;
+			`<div class="chat-page-title">${btn("← People", "nav", "people", "secondary")}<div class="eyebrow">Private conversation</div><h1>Chat.</h1></div>` +
+			`<section class="chat-card" aria-label="Chat dengan ${esc(name(chatPeer))}"><div class="chat-head"><span class="chat-head-avatar" aria-hidden="true">${esc(face(chatPeer))}</span><div class="chat-head-copy"><b>${esc(name(chatPeer))} <span class="chat-peer-presence">${presenceIndicator(chatPeer)}</span></b><small>Pesan berlaku 8 jam</small></div></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer()}</section><div class="chat-maintenance">${btn("Hapus chat untuk keduanya", "clearChat", "", "secondary full")}<p class="muted">Chat yang dihapus hilang untuk kedua pemain. Pesan yang berumur lebih dari 8 jam dibersihkan saat salah satu pemain terhubung.</p></div>`;
 	}
 	if (screen === "people") {
 		html += heading("The usual suspects", "People.");
@@ -1459,6 +1543,7 @@ function render() {
 	if (screen === "chat" && el.querySelector("#chat-form")) {
 		refreshBell();
 		drawChat();
+		drawTyping();
 		return;
 	}
 	if (
@@ -1470,6 +1555,7 @@ function render() {
 	el.innerHTML = html;
 	if (screen === "chat") {
 		drawChat();
+		drawTyping();
 		refreshChatImagePreview();
 		resizeChatInput(el.querySelector("#chat-input"));
 		let pane = el.querySelector("#chat-log");
@@ -1813,7 +1899,7 @@ el.addEventListener("change", e => {
 	e.target.value = "";
 	attachChatImage(file);
 });
-el.addEventListener("input", e => resizeChatInput(e.target));
+el.addEventListener("input", e => { resizeChatInput(e.target); onChatTypingInput(e.target); });
 el.addEventListener("click", e => {
 	if (e.target.closest("[data-chat-send]")) { sendChat(el.querySelector("#chat-form")); return; }
 	if (e.target.closest("[data-chat-remove]")) { chatImageRequest++; chatImageDraft = ""; chatImageError = ""; chatImageBusy = false; refreshChatImagePreview(); return; }
@@ -2213,6 +2299,8 @@ if (firebaseConfig.apiKey.startsWith("PASTE")) {
 
 document.addEventListener("visibilitychange", () => {
 	applyTimeTheme();
+	if (document.hidden) clearTyping();
+	else drawTyping();
 	if (!document.hidden && screen === "home" && homeGreeting !== greetingFor(serverNow())) render();
 	if (connected && presenceReady && connectionRef)
 		set(connectionRef, document.hidden ? "background" : true).catch(console.warn);

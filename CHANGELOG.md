@@ -1,3 +1,14 @@
+# Tampilan chat minimalis — 2026-12-16
+- Chat penuh dan panel chat ruang game kini menggunakan satu desain: header beravatar dan status, latar percakapan, bubble pesan, indikator tiga titik, serta kolom penulisan dalam satu panel.
+- Menu bawah menyatu dengan latar halaman tanpa bayangan mengambang. Ukuran tombol dan ruang aman di bagian bawah tetap sesuai layar ponsel.
+- Tombol hapus chat, balasan, foto, masa berlaku 8 jam, dan mekanisme typing tetap tersedia. Versi aset dinaikkan agar perubahan CSS dan JS langsung dimuat di perangkat mobile.
+
+# 2026-12-16 — Indikator sedang mengetik
+
+- Chat penuh dan panel chat ruang game menampilkan gelembung tiga titik bergerak saat lawan bicara mengetik, tanpa teks yang terlihat.
+- Penanda waktu sementara ditulis paling sering tiap dua detik, hilang setelah tiga detik tanpa ketikan, dan dihapus saat kirim/tutup/tab tersembunyi. Data lintas perangkat memakai sesi terpisah.
+- Firebase Rules menambah node `typing` privat per pasangan pemain; data akun, pesan, dan statistik lama tidak dimigrasi.
+
 # 2026-12-15 — Tata letak After Hours
 
 - Menetapkan navigasi lima menu di dasar layar dengan safe area ponsel.

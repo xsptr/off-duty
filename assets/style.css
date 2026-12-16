@@ -161,3 +161,52 @@ body:not(.locked) main button.home-game-tile:not(.secondary):not(.tile){min-heig
 body:not(.locked) .room-chat-fab{bottom:calc(88px + env(safe-area-inset-bottom))}
 @media(max-width:430px){body:not(.locked) header{flex-wrap:nowrap}body:not(.locked) header .time-brand{flex:1;min-width:120px}body:not(.locked) header strong{font-size:12px}body:not(.locked) header button{min-width:41px;padding:6px 7px;font-size:11px}.home-section-head h2{font-size:24px}}
 @media(max-width:350px){.home-game-grid{gap:7px}.home-session-actions button{min-width:0}.home-person{padding:10px}.home-person .avatar{width:40px;height:40px}}
+
+/* Transient typing state shared by full chat and the game-room chat sheet. */
+.chat-typing{margin:8px 4px 0;min-height:36px}
+.chat-typing[hidden]{display:none}
+.typing-bubble{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:8px 11px;border:1px solid var(--line);border-radius:15px 15px 15px 4px;background:var(--card)}
+.typing-bubble i{display:block;width:6px;height:6px;border-radius:50%;background:var(--muted);animation:typing-pulse 1.2s ease-in-out infinite}
+.typing-bubble i:nth-child(2){animation-delay:.18s}.typing-bubble i:nth-child(3){animation-delay:.36s}
+@keyframes typing-pulse{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-3px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.typing-bubble i{animation:none;opacity:.8}}
+
+/* Chat layout shares the same compact surface in the full page and game room. */
+:root[data-time-theme="morning"]{--chat-panel:#fff7eb;--chat-floor:#f9ead7;--chat-incoming:#fffdf7;--chat-nav:#fff8edee}
+:root[data-time-theme="day"]{--chat-panel:#f7faf6;--chat-floor:#e8f0ed;--chat-incoming:#fffdf7;--chat-nav:#f8f7efee}
+:root[data-time-theme="night"]{--chat-panel:#263348;--chat-floor:#202c3e;--chat-incoming:#3a4a61;--chat-nav:#202a3bf2}
+body:not(.locked) main nav.bottom-nav{background:var(--chat-nav,var(--paper));box-shadow:none;padding:7px 9px max(9px,env(safe-area-inset-bottom))}
+body:not(.locked) main nav.bottom-nav button:not(.secondary):not(.tile){min-height:54px;border-radius:10px}
+.chat-page-title{position:relative;margin:17px 2px 16px}
+.chat-page-title .eyebrow{margin:14px 0 5px}
+.chat-page-title h1{margin:0;font:normal 34px/1.1 Georgia,serif;letter-spacing:-.025em}
+body:not(.locked) main .chat-page-title button.secondary{min-height:38px;padding:6px 10px;font-size:12px}
+.chat-card{overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--chat-panel,var(--card))}
+.chat-head,.room-chat-head{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid var(--line)}
+.chat-head-avatar{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:#e8d4bf;color:#372e2a;font-size:22px}
+.chat-head-copy{min-width:0;flex:1}.chat-head-copy b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.chat-head-copy small{display:block;margin-top:2px;font-size:11px;line-height:1.35}
+.chat-head .presence-dot,.room-chat-head .presence-dot{font-size:15px;vertical-align:0}
+body:not(.locked) .chat-card .chat-log,body:not(.locked) .room-chat-sheet .chat-log{height:clamp(285px,43dvh,440px);margin:0;padding:16px;border:0;border-radius:0;background:var(--chat-floor,var(--surface));gap:10px}
+body:not(.locked) .room-chat-sheet .chat-log{height:auto;min-height:0;flex:1}
+body:not(.locked) .chat-bubble{max-width:82%;padding:10px 12px;border-radius:15px;font-size:14px;line-height:1.4}
+body:not(.locked) .chat-bubble.mine{border-bottom-right-radius:4px}
+body:not(.locked) .chat-bubble.theirs{border-bottom-left-radius:4px;background:var(--chat-incoming,var(--card))}
+.chat-bubble small{opacity:.72;font-size:10px}
+.chat-bubble .chat-meta{gap:5px}
+body:not(.locked) .chat-bubble .chat-reply-button{color:inherit;opacity:.72;font-size:10px}
+body:not(.locked) .chat-bubble .chat-quote{background:#00000014;color:inherit;border-color:currentColor;opacity:.85}
+body:not(.locked) .chat-card .chat-typing,body:not(.locked) .room-chat-sheet .chat-typing{margin:0;padding:6px 15px;min-height:44px;background:var(--chat-floor,var(--surface))}
+body:not(.locked) .chat-typing[hidden]{display:none}
+body:not(.locked) .typing-bubble{min-width:51px;min-height:31px;padding:0 12px;border-color:var(--line);background:var(--chat-incoming,var(--card))}
+body:not(.locked) .chat-card .chat-form,body:not(.locked) .room-chat-sheet .chat-form{margin:0;padding:12px;background:var(--chat-panel,var(--card))}
+.chat-compose-row{align-items:flex-end}.chat-compose-row textarea{min-height:45px;max-height:95px;padding:11px;border-radius:12px}
+.chat-attach{min-width:43px;height:45px;border-radius:12px;font-size:19px}
+body:not(.locked) .chat-compose-row [data-chat-send]{min-height:45px;padding:8px 12px;border-radius:12px}
+.chat-maintenance{margin:17px 2px 4px}.chat-maintenance .muted{margin:5px 4px 0;font-size:11px;line-height:1.5}
+body:not(.locked) .room-chat-sheet{height:min(76dvh,640px);padding:0 0 max(8px,env(safe-area-inset-bottom));overflow:hidden;border:1px solid var(--line);border-bottom:0;border-radius:23px 23px 0 0;background:var(--chat-panel,var(--card))}
+.room-chat-sheet .room-chat-head{padding:13px 14px 12px}.room-chat-head button.secondary{min-height:38px;min-width:38px}
+.room-chat-sheet .chat-reply-selection,.chat-card .chat-reply-selection{margin:0;padding:8px 14px;border-radius:0}
+.room-chat-full{margin:0;min-height:36px}
+@media(max-height:560px){body:not(.locked) .room-chat-sheet{height:95dvh}}
+@media(max-width:360px){body:not(.locked) .chat-card .chat-log{height:290px}.chat-card .chat-form,.room-chat-sheet .chat-form{padding:9px}.chat-compose-row{gap:5px}.chat-compose-row [data-chat-send]{padding:8px 9px}}
