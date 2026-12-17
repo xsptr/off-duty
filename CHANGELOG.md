@@ -1,3 +1,12 @@
+# Ular Tangga Mini: bank soal bergilir — 2026-12-16
+- Sesi baru memakai 10 petak pertanyaan dengan bank 20 soal (tujuh soal lama ditambah 13 baru). ID soal disimpan pada status papan agar kedua pemain melihat soal yang sama. Seluruh 20 soal dipakai sekali sebelum urutannya berulang.
+- Bidak dan kartu pemain memakai avatar profil masing-masing akun, konsisten di kedua layar.
+- Sesi lama tanpa versi papan baru mempertahankan tujuh petak dan pertanyaan sebelumnya. Perubahan Rules papan diperlukan sebelum source baru diterbitkan.
+
+# Bottom bar menyatu — 2026-12-16
+- Latar kotak pada tombol menu, termasuk menu aktif, dihilangkan. Lima ikon dan label kini berada di satu bar dengan penanda aktif berupa warna.
+- Versi CSS dinaikkan agar perubahan langsung dimuat di ponsel setelah deploy.
+
 # Tampilan chat minimalis — 2026-12-16
 - Chat penuh dan panel chat ruang game kini menggunakan satu desain: header beravatar dan status, latar percakapan, bubble pesan, indikator tiga titik, serta kolom penulisan dalam satu panel.
 - Menu bawah menyatu dengan latar halaman tanpa bayangan mengambang. Ukuran tombol dan ruang aman di bagian bawah tetap sesuai layar ponsel.

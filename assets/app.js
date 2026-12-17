@@ -3,7 +3,7 @@ import { playableGames, gentleGames } from "./new-games.js?v=20261210-9";
 import { wheelCandidates, chooseWheel, wheelAngle } from "./game-wheel.js";
 import { greetingFor, themeFor } from "./greeting.js?v=20261215-2";
 import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.js?v=20261210-9";
-import { ladders, snakes, prompts, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js";
+import { ladders, snakes, legacyPrompts, promptSquares, promptForBoard, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js?v=20261216-5";
 import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-9";
 import { modesFor, poolFor, choosePool, questionCountForSession, selectionFieldsForSession, customData, customLabel } from "./questions.js?v=20261210-9";
 import { firebaseConfig, avatars, statuses } from "./config.js";
@@ -1564,19 +1564,22 @@ function render() {
 }
 function snakeView(s) {
 	const b = s.board || initialBoard(), p = accepted(s), player = b.turn % 2, myTurn = p[player] === uid;
+	// Use the shared profile avatar for each roster member on both screens.
+	const faceFor = i => esc(face(p[i]));
 	const cells = squares().map(n => {
 		const jump = ladders[n] || snakes[n];
-		const kind = ladders[n] ? "ladder" : snakes[n] ? "snake" : prompts[n] ? "prompt" : n === 30 ? "finish" : "";
-		const icon = ladders[n] ? "🪜" : snakes[n] ? "🐍" : prompts[n] ? "💬" : n === 30 ? "🏁" : "";
-		const pieces = [b.p0 === n ? '<span class="snake-piece first">🐱</span>' : "", b.p1 === n ? '<span class="snake-piece second">🦊</span>' : ""].join("");
+		const prompt = b.version === 2 ? promptSquares.includes(n) : legacyPrompts[n] !== undefined;
+		const kind = ladders[n] ? "ladder" : snakes[n] ? "snake" : prompt ? "prompt" : n === 30 ? "finish" : "";
+		const icon = ladders[n] ? "🪜" : snakes[n] ? "🐍" : prompt ? "💬" : n === 30 ? "🏁" : "";
+		const pieces = [b.p0 === n ? `<span class="snake-piece first">${faceFor(0)}</span>` : "", b.p1 === n ? `<span class="snake-piece second">${faceFor(1)}</span>` : ""].join("");
 		return `<div class="snake-cell ${kind}" aria-label="Petak ${n}${jump ? " menuju " + jump : ""}"><b>${n}</b><span class="snake-icon">${icon}</span>${jump ? `<small>${ladders[n] ? "↗" : "↘"} ${jump}</small>` : ""}<div class="snake-pieces">${pieces}</div></div>`;
 	}).join("");
-	let info = `<div class="snake-players">${p.map((u, i) => `<div class="snake-player ${player === i && b.phase !== "done" ? "active" : ""}"><span>${i ? "🦊" : "🐱"}</span><div><b>${esc(name(u))}</b><small>Petak ${b[i ? "p1" : "p0"]}/30</small></div></div>`).join("")}</div>`;
+	let info = `<div class="snake-players">${p.map((u, i) => `<div class="snake-player ${player === i && b.phase !== "done" ? "active" : ""}"><span>${faceFor(i)}</span><div><b>${esc(name(u))}</b><small>Petak ${b[i ? "p1" : "p0"]}/30</small></div></div>`).join("")}</div>`;
 	info += `<div class="snake-board" role="img" aria-label="Papan ular tangga 30 petak">${cells}</div><p class="muted snake-paths">🪜 3→11 · 8→16 · 19→27<br>🐍 14→5 · 21→10 · 26→17</p>`;
 	if (b.last) info += card(`<small>Langkah terakhir · ${esc(name(p[b.last.player]))}</small><p>🎲 ${b.last.roll} · ${b.last.from || "Mulai"} → ${b.last.land}${b.last.to !== b.last.land ? " → " + b.last.to : ""}</p>${b.last.note ? `<p>💬 ${esc(b.last.note)}</p>` : ""}`);
 	if (b.phase === "done") return info + card(`<h2>🏁 ${esc(name(p[b.last.player]))} sampai di petak 30!</h2><p>Menyiapkan hasil akhir…</p>`);
 	if (b.phase === "prompt") {
-		info += card(`<div class="eyebrow">Petak obrolan · ${b.last.land}</div><h2>${esc(prompts[b.last.land])}</h2><p class="muted">${esc(name(p[player]))} menjawab atau melewati. Pertanyaan ini terlihat di kedua layar.</p>${myTurn ? `<form id="snake-note"><label>Jawaban singkat (opsional)</label><input name="note" maxlength="180" placeholder="Tulis jawaban…"><button class="full">Kirim & lanjut</button></form>${btn("Lewati & lanjut", "snakeSkip", "", "secondary full")}` : '<p class="muted">Menunggu jawaban temanmu…</p>'}`);
+		info += card(`<div class="eyebrow">Petak obrolan · ${b.last.land}</div><h2>${esc(promptForBoard(b) || "Pilih satu hal seru untuk diceritakan.")}</h2><p class="muted">${esc(name(p[player]))} menjawab atau melewati. Pertanyaan ini terlihat di kedua layar.</p>${myTurn ? `<form id="snake-note"><label>Jawaban singkat (opsional)</label><input name="note" maxlength="180" placeholder="Tulis jawaban…"><button class="full">Kirim & lanjut</button></form>${btn("Lewati & lanjut", "snakeSkip", "", "secondary full")}` : '<p class="muted">Menunggu jawaban temanmu…</p>'}`);
 		return info;
 	}
 	info += card(`<div class="eyebrow">Giliran ${esc(name(p[player]))}</div><h2>${b.phase === "move" ? "Dadu menunjukkan " + b.roll : "Siap jalan?"}</h2><p>${b.phase === "move" ? "Lihat hasil dadu, lalu tekan Jalan untuk menggerakkan pion." : myTurn ? "Lempar dadu untuk memulai giliranmu." : "Menunggu temanmu melempar dadu."}</p>${myTurn ? btn(b.phase === "move" ? "👣 Jalan " + b.roll + " langkah" : "🎲 Lempar dadu", b.phase === "move" ? "snakeMove" : "snakeRoll", "", "full") : ""}`);

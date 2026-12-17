@@ -12,12 +12,13 @@ Paket ini adalah source lengkap terbaru, digabung dari `On-Duty-Off-Topic-Catata
 - Inbox hanya menampilkan nudge dan catatan pribadi yang benar-benar dikirim teman, terbaru di atas dengan waktu relatif. Notifikasi chat, undangan game, giliran, dan hasil tetap berada di halaman **Notifications** lewat ikon lonceng. Undangan game juga terlihat sebagai sesi di Home dan Games. Tidak ada pesan contoh yang disisipkan ke database. Kartu statistik atas mengikuti gaya mockup.
 - Di chat penuh dan chat mengambang dalam ruang game, tampil gelembung berisi tiga titik bergerak saat lawan bicara menulis, tanpa teks status yang terlihat. Hanya penanda waktu sementara yang disimpan; teks draf tidak dikirim. Indikator berhenti saat mengetik berhenti, pesan dikirim, chat ditutup, atau aplikasi masuk latar.
 - Tampilan chat mengikuti mockup minimalis: header beravatar dan indikator kehadiran, bubble dua warna, kolom pesan dan indikator mengetik dalam satu panel. Menu bawah kini rata dengan halaman, tanpa bayangan mengambang.
+- Ular Tangga Mini pada sesi baru memakai 10 petak obrolan dan bank 20 pertanyaan. Saat mendarat, satu ID pertanyaan tersimpan bersama papan sehingga tampil sama di kedua akun dan tidak berulang sebelum 20 soal dipakai. Bidak memakai avatar profil setiap pemain. Sesi lama tetap pada tujuh petak sebelumnya.
 
 ## Pemasangan
 
 1. Cadangkan repository saat ini, lalu ekspor JSON database dan salin Rules aktif dari Firebase Console.
 2. Ekstrak ZIP ini **di atas** folder `off-duty` repository. Ganti file dengan nama sama. Jangan menghapus file lain. Pertahankan `assets/config.js` yang sudah berisi konfigurasi Firebase Anda; file itu tidak ada dalam ZIP.
-3. Di Firebase Console → Realtime Database → Rules, terbitkan isi `database.rules.json` dari paket ini. **Node `typing` adalah tambahan baru** dan harus ikut diterbitkan agar indikator berfungsi. Mengunggah file Rules ke GitHub saja tidak mengubah aturan database yang aktif. Jika Rules produksi sudah memiliki penyesuaian lain setelah source paket ini dibuat, gabungkan penyesuaian itu dahulu sebelum publish.
+3. Di Firebase Console → Realtime Database → Rules, terbitkan isi `database.rules.json` dari paket ini **sebelum** mendorong source aplikasi. Rules mencakup node `typing` serta format papan Ular Tangga baru. Mengunggah file Rules ke GitHub saja tidak mengubah aturan database yang aktif. Jika Rules produksi sudah memiliki penyesuaian lain setelah source paket ini dibuat, gabungkan penyesuaian itu dahulu sebelum publish.
 4. Commit dan push seluruh isi folder repository seperti biasa. Tunggu GitHub Pages selesai memperbarui, lalu buka ulang aplikasi di kedua ponsel.
 
 ## Uji bersama dua akun
@@ -26,5 +27,6 @@ Paket ini adalah source lengkap terbaru, digabung dari `On-Duty-Off-Topic-Catata
 2. Tutup dan buka ulang akun B: catatan yang sudah dibuka tidak muncul lagi. Akun B juga dapat mengirim catatan balik ke A.
 3. Buka Home, Games, Inbox, Notifications, Report, chat, dan ruang game pada kedua akun. Pastikan menu bawah tetap terlihat, tombol chat berfungsi, data lama masih ada, dan ikon serta sapaan sesuai WIB. Kirim nudge untuk memeriksa Inbox dan buat undangan game untuk memeriksa Notifications. Waktu relatif pada kedua halaman berubah tanpa refresh.
 4. Buka chat penuh pada kedua akun. Ketik di akun A; akun B melihat gelembung tiga titik bergerak. Ulangi lewat chat mengambang di ruang game. Berhenti mengetik sekitar tiga detik, kirim pesan, pindah tab, dan tutup chat; indikator harus hilang. Uji dua tab pada akun A untuk memastikan menutup satu tab tidak menghilangkan indikator dari tab A yang masih mengetik.
+5. Buat sesi Ular Tangga baru. Kedua akun melihat avatar profil yang sama untuk masing-masing bidak. Lempar dadu, klik Jalan, lalu cek bahwa kedua layar menampilkan soal yang sama. Mendarat lagi di petak soal seharusnya memunculkan soal berbeda. Buka juga satu sesi lama yang belum selesai untuk memeriksa kompatibilitasnya.
 
 Firebase Spark tetap dipakai tanpa Cloud Functions. Tidak ada migrasi atau penghapusan database. Paket ini tidak memuat kredensial atau tautan panggilan pribadi. Tautan harus diisikan saat mengirim catatan.
