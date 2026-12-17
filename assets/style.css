@@ -89,7 +89,7 @@ body.surprise-open{overflow:hidden}
   color:var(--ink);background:var(--paper)
 }
 body.locked{color:#263244}
-body:not(.locked) main button:not(.secondary):not(.tile):not(.chat-quote):not(.chat-reply-button):not(.chat-react-button):not(.chat-reaction-choice),body:not(.locked) .room-chat-sheet button:not(.secondary):not(.chat-reply-button):not(.chat-quote):not(.room-chat-full):not(.chat-react-button):not(.chat-reaction-choice){background:var(--button-bg);color:var(--button-ink)}
+body:not(.locked) main button:not(.secondary):not(.tile):not(.chat-quote):not(.chat-reply-button):not(.chat-react-button):not(.chat-reaction-choice):not(.chat-photo-trigger),body:not(.locked) .room-chat-sheet button:not(.secondary):not(.chat-reply-button):not(.chat-quote):not(.room-chat-full):not(.chat-react-button):not(.chat-reaction-choice):not(.chat-photo-trigger){background:var(--button-bg);color:var(--button-ink)}
 body:not(.locked) button:focus-visible,body:not(.locked) input:focus-visible,body:not(.locked) select:focus-visible,body:not(.locked) textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 body:not(.locked) input,body:not(.locked) select,body:not(.locked) textarea{background:var(--input);color:var(--input-ink);border-color:var(--line)}
 body:not(.locked) .hero{position:relative;overflow:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
@@ -225,3 +225,13 @@ body:not(.locked) .chat-bubble .chat-react-button{min-width:34px;min-height:30px
 .chat-reaction-picker{display:flex;align-items:center;justify-content:space-between;gap:3px;margin-top:7px;padding-top:7px;border-top:1px solid #ffffff45}
 body:not(.locked) .chat-reaction-picker button:not(.secondary):not(.tile){flex:1;min-width:38px;min-height:40px;padding:4px;border:1px solid var(--line);border-radius:12px;background:#ffffff24;color:inherit;font-size:20px}
 body:not(.locked) .chat-reaction-picker button[aria-pressed="true"]:not(.secondary):not(.tile){border-color:var(--accent);background:#ffffff55}
+
+/* The photo viewer is mounted outside the chat sheet, including in game rooms. */
+body.chat-photo-open{overflow:hidden}
+body:not(.locked) .chat-photo-trigger{display:block;width:fit-content;max-width:100%;min-height:0;margin:0 0 4px;padding:0;border:0;border-radius:10px;background:transparent;color:inherit;line-height:0;cursor:zoom-in}
+.chat-photo-trigger .chat-photo{margin:0}
+.chat-photo-overlay{position:fixed;inset:0;z-index:1300;display:grid;place-items:center;background:#080e1bea;padding:max(56px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom))}
+.chat-photo-backdrop{position:absolute;inset:0}
+.chat-photo-dialog{position:relative;z-index:1;display:grid;place-items:center;max-width:100%;max-height:100%;min-width:0;min-height:0;pointer-events:none}
+.chat-photo-dialog img{display:block;max-width:100%;max-height:calc(100dvh - 94px - env(safe-area-inset-top) - env(safe-area-inset-bottom));object-fit:contain;border-radius:10px;box-shadow:0 16px 50px #0008;pointer-events:auto}
+.chat-photo-close{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(14px,calc((100vw - 520px)/2 + 14px));z-index:2;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #ffffff70;border-radius:50%;background:#273246;color:#fff;font-size:21px;pointer-events:auto}

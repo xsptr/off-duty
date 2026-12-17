@@ -584,6 +584,11 @@ let chatPeer = "",
 	chatReplyKey = "",
 	chatReactionKey = "",
 	chatReactionBusy = false,
+	chatPhotoOverlay = null,
+	chatPhotoMessageKey = "",
+	chatPhotoTrigger = null,
+	chatPhotoUnderlay = null,
+	chatPhotoUnderlayWasInert = false,
 	chatImageDraft = "",
 	chatImageBusy = false,
 	chatImageError = "",
@@ -692,6 +697,7 @@ function positionRoomChat() {
 	roomChatEl.style.height = window.visualViewport.height + "px";
 }
 function closeChat() {
+	closeChatPhoto();
 	const oldTypingRef = typingRef;
 	const removed = clearTyping();
 	if (typingOff) typingOff();
@@ -755,6 +761,43 @@ function chatComposer(room = false) {
 }
 function chatImageValid(value) {
 	return typeof value === "string" && value.length <= CHAT_IMAGE_MAX && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+}
+function closeChatPhoto() {
+	if (!chatPhotoOverlay) return;
+	const key = chatPhotoMessageKey;
+	chatPhotoOverlay.remove();
+	chatPhotoOverlay = null;
+	document.body.classList.remove("chat-photo-open");
+	if (chatPhotoUnderlay) chatPhotoUnderlay.inert = chatPhotoUnderlayWasInert;
+	const focusTarget = chatPhotoTrigger?.isConnected ? chatPhotoTrigger : [...(roomChatEl || el).querySelectorAll("[data-chat-photo]")].find(button => button.dataset.chatPhoto === key);
+	chatPhotoUnderlay = null;
+	chatPhotoUnderlayWasInert = false;
+	chatPhotoMessageKey = "";
+	focusTarget?.focus({ preventScroll: true });
+	chatPhotoTrigger = null;
+}
+function openChatPhoto(button) {
+	const key = button?.dataset.chatPhoto;
+	const message = chatMessages[key];
+	if (!key || !message || !clockReady || message.at <= serverNow() - CHAT_TTL || !chatImageValid(message.image)) return;
+	closeChatPhoto();
+	chatPhotoMessageKey = key;
+	chatPhotoTrigger = button;
+	chatPhotoUnderlay = roomChatEl || el;
+	chatPhotoUnderlayWasInert = chatPhotoUnderlay.inert;
+	chatPhotoUnderlay.inert = true;
+	const overlay = document.createElement("div");
+	overlay.className = "chat-photo-overlay";
+	overlay.innerHTML = `<div class="chat-photo-backdrop" data-photo-close></div><section class="chat-photo-dialog" role="dialog" aria-modal="true" aria-label="Pratinjau foto dari ${esc(name(message.from))}"><button type="button" class="chat-photo-close" data-photo-close aria-label="Tutup pratinjau foto">✕</button><img src="${esc(message.image)}" alt="Foto dari ${esc(name(message.from))}"></section>`;
+	overlay.addEventListener("click", e => { if (e.target.closest("[data-photo-close]")) closeChatPhoto(); });
+	overlay.addEventListener("keydown", e => {
+		if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeChatPhoto(); }
+		if (e.key === "Tab") { e.preventDefault(); overlay.querySelector(".chat-photo-close")?.focus(); }
+	});
+	chatPhotoOverlay = overlay;
+	document.body.append(overlay);
+	document.body.classList.add("chat-photo-open");
+	overlay.querySelector(".chat-photo-close")?.focus();
 }
 function refreshChatImagePreview() {
 	const root = roomChatEl || el;
@@ -842,6 +885,8 @@ function openRoomChat(peer) {
 	roomChatEl.addEventListener("click", e => {
 		if (e.target.closest("[data-chat-send]")) { sendChat(roomChatEl.querySelector("#chat-form")); return; }
 		if (e.target.closest("[data-chat-remove]")) { chatImageRequest++; chatImageDraft = ""; chatImageError = ""; chatImageBusy = false; refreshChatImagePreview(); return; }
+		const photo = e.target.closest("[data-chat-photo]");
+		if (photo) { openChatPhoto(photo); return; }
 		const local = e.target.closest("[data-room-action]");
 		if (local?.dataset.roomAction === "close") { closeChat(); render(); return; }
 		if (local?.dataset.roomAction === "full") { const to = chatPeer; openChat(to); return; }
@@ -882,6 +927,7 @@ function drawChat() {
 		.filter(([k, m]) => clockReady && m.at > serverNow() - CHAT_TTL)
 		.sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0]));
 	let visible = Object.fromEntries(rows);
+	if (chatPhotoOverlay && !visible[chatPhotoMessageKey]) closeChatPhoto();
 	if (chatReplyKey && !visible[chatReplyKey]) chatReplyKey = "";
 	if (chatReactionKey && !visible[chatReactionKey]) chatReactionKey = "";
 	let replyBar = root.querySelector("#chat-reply-bar");
@@ -894,7 +940,7 @@ function drawChat() {
 					.map(
 						([k, m]) => {
 							let original = m.replyTo ? visible[m.replyTo] : null;
-							const photo = chatImageValid(m.image) ? `<img class="chat-photo" src="${esc(m.image)}" alt="Foto dari ${esc(name(m.from))}" loading="lazy">` : "";
+							const photo = chatImageValid(m.image) ? `<button type="button" class="chat-photo-trigger" data-chat-photo="${esc(k)}" aria-label="Lihat foto dari ${esc(name(m.from))}"><img class="chat-photo" src="${esc(m.image)}" alt="" loading="lazy"></button>` : "";
 							const messageText = m.image && m.text === "📷 Foto" ? "" : `<div class="chat-message-text">${esc(m.text)}</div>`;
 							const reactions = Object.entries(m.reactions || {}).filter(([u, emoji]) => (u === uid || u === chatPeer) && reactionOptions.includes(emoji));
 							const badges = reactions.length ? `<div class="chat-reactions">${reactions.map(([u, emoji]) => `<span class="chat-reaction ${u === uid ? "own" : ""}" title="${esc(name(u))}: ${emoji}" aria-label="${esc(name(u))} bereaksi ${emoji}">${emoji}</span>`).join("")}</div>` : "";
@@ -1945,6 +1991,8 @@ el.addEventListener("input", e => { resizeChatInput(e.target); onChatTypingInput
 el.addEventListener("click", e => {
 	if (e.target.closest("[data-chat-send]")) { sendChat(el.querySelector("#chat-form")); return; }
 	if (e.target.closest("[data-chat-remove]")) { chatImageRequest++; chatImageDraft = ""; chatImageError = ""; chatImageBusy = false; refreshChatImagePreview(); return; }
+	const photo = e.target.closest("[data-chat-photo]");
+	if (photo) { openChatPhoto(photo); return; }
 	let b = e.target.closest("[data-action]");
 	if (!b) return;
 	let a = b.dataset.action,
