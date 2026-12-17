@@ -1,3 +1,8 @@
+# Reaksi cepat di chat — 2026-12-17
+- Tombol ☺ pada setiap bubble membuka pilihan ❤️ 😂 🤭 👀. Satu akun memiliki paling banyak satu reaksi per pesan; memilih reaksi yang sama menghapusnya.
+- Reaksi tersinkron di chat penuh dan panel chat ruang game. Tidak membuat notifikasi baru. Reaksi disimpan sebagai anak pesan sehingga clear chat dan pembersihan pesan setelah delapan jam ikut menghapusnya.
+- Firebase Rules membatasi reaksi pada akun pemiliknya, pesan yang masih aktif, dan empat emoji yang tersedia. Pesan lama, foto, dan balasan tetap kompatibel.
+
 # Ular Tangga Mini: bank soal bergilir — 2026-12-16
 - Sesi baru memakai 10 petak pertanyaan dengan bank 20 soal (tujuh soal lama ditambah 13 baru). ID soal disimpan pada status papan agar kedua pemain melihat soal yang sama. Seluruh 20 soal dipakai sekali sebelum urutannya berulang.
 - Bidak dan kartu pemain memakai avatar profil masing-masing akun, konsisten di kedua layar.

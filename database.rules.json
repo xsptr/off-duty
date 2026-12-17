@@ -206,7 +206,7 @@
             ".write": "auth != null && root.child('members').child(auth.uid).child('active').val() === true && ($a === auth.uid || $b === auth.uid) && $a !== $b && ((!data.exists() && newData.exists() && root.child('members').child($a).child('active').val() === true && root.child('members').child($b).child('active').val() === true && newData.child('from').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('at').val() <= now - 28800000))",
             ".validate": "newData.hasChildren(['from','text','at'])",
             "from": {
-              ".validate": "newData.val() === auth.uid"
+              ".validate": "newData.val() === auth.uid || (data.exists() && newData.val() === data.val())"
             },
             "text": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
@@ -215,13 +215,19 @@
               ".validate": "newData.isString() && newData.val().length <= 200000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/]+={0,2}$/)"
             },
             "at": {
-              ".validate": "newData.isNumber() && newData.val() === now"
+              ".validate": "newData.isNumber() && (newData.val() === now || (data.exists() && newData.val() === data.val()))"
             },
             "$other": {
               ".validate": false
             },
             "replyTo": {
-              ".validate": "newData.isString() && newData.val().matches(/^[-A-Za-z0-9_]{20}$/) && newData.val() !== $msg && root.child('chats').child($a).child($b).child(newData.val()).exists() && root.child('chats').child($a).child($b).child(newData.val()).child('at').isNumber() && root.child('chats').child($a).child($b).child(newData.val()).child('at').val() > now - 28800000"
+              ".validate": "(data.exists() && newData.val() === data.val()) || (newData.isString() && newData.val().matches(/^[-A-Za-z0-9_]{20}$/) && newData.val() !== $msg && root.child('chats').child($a).child($b).child(newData.val()).exists() && root.child('chats').child($a).child($b).child(newData.val()).child('at').isNumber() && root.child('chats').child($a).child($b).child(newData.val()).child('at').val() > now - 28800000)"
+            },
+            "reactions": {
+              "$reactor": {
+                ".write": "auth != null && auth.uid === $reactor && ($a === auth.uid || $b === auth.uid) && $a !== $b && root.child('members').child($a).child('active').val() === true && root.child('members').child($b).child('active').val() === true && root.child('chats').child($a).child($b).child($msg).exists() && root.child('chats').child($a).child($b).child($msg).child('at').isNumber() && root.child('chats').child($a).child($b).child($msg).child('at').val() > now - 28800000 && (!newData.exists() || (newData.isString() && (newData.val() === '❤️' || newData.val() === '😂' || newData.val() === '🤭' || newData.val() === '👀')))",
+                ".validate": "$reactor === auth.uid && newData.isString() && (newData.val() === '❤️' || newData.val() === '😂' || newData.val() === '🤭' || newData.val() === '👀')"
+              }
             }
           },
           ".write": "auth != null && root.child('members').child(auth.uid).child('active').val() === true && ($a === auth.uid || $b === auth.uid) && $a !== $b && data.exists() && !newData.exists()"

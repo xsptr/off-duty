@@ -4,6 +4,7 @@ import { wheelCandidates, chooseWheel, wheelAngle } from "./game-wheel.js";
 import { greetingFor, themeFor } from "./greeting.js?v=20261215-2";
 import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.js?v=20261210-9";
 import { ladders, snakes, legacyPrompts, promptSquares, promptForBoard, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js?v=20261216-5";
+import { reactionOptions, nextReaction } from "./chat-reactions.js?v=20261217-1";
 import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-9";
 import { modesFor, poolFor, choosePool, questionCountForSession, selectionFieldsForSession, customData, customLabel } from "./questions.js?v=20261210-9";
 import { firebaseConfig, avatars, statuses } from "./config.js";
@@ -581,6 +582,8 @@ const CHAT_IMAGE_MAX = 200000;
 let chatPeer = "",
 	chatMessages = {},
 	chatReplyKey = "",
+	chatReactionKey = "",
+	chatReactionBusy = false,
 	chatImageDraft = "",
 	chatImageBusy = false,
 	chatImageError = "",
@@ -710,6 +713,8 @@ function closeChat() {
 	chatPeer = "";
 	chatMessages = {};
 	chatReplyKey = "";
+	chatReactionKey = "";
+	chatReactionBusy = false;
 	chatError = "";
 	chatImageDraft = "";
 	chatImageBusy = false;
@@ -878,6 +883,7 @@ function drawChat() {
 		.sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0]));
 	let visible = Object.fromEntries(rows);
 	if (chatReplyKey && !visible[chatReplyKey]) chatReplyKey = "";
+	if (chatReactionKey && !visible[chatReactionKey]) chatReactionKey = "";
 	let replyBar = root.querySelector("#chat-reply-bar");
 	if (replyBar) replyBar.innerHTML = chatReplyKey
 		? `<div class="chat-reply-selection"><div><b>Balas ${esc(name(visible[chatReplyKey].from))}</b><small>${esc(visible[chatReplyKey].text.slice(0, 90))}</small></div>${btn("✕", "cancelReply", "", "secondary")}</div>`
@@ -890,7 +896,10 @@ function drawChat() {
 							let original = m.replyTo ? visible[m.replyTo] : null;
 							const photo = chatImageValid(m.image) ? `<img class="chat-photo" src="${esc(m.image)}" alt="Foto dari ${esc(name(m.from))}" loading="lazy">` : "";
 							const messageText = m.image && m.text === "📷 Foto" ? "" : `<div class="chat-message-text">${esc(m.text)}</div>`;
-							return `<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}" id="chat-msg-${esc(k)}">${m.replyTo ? `<button type="button" class="chat-quote" ${original ? `data-action="jumpReply" data-arg="${esc(m.replyTo)}"` : "disabled"}><b>${original ? esc(name(original.from)) : "Pesan sebelumnya"}</b><span>${original ? esc(original.text.slice(0, 90)) : "Pesan sebelumnya sudah tidak tersedia"}</span></button>` : ""}${photo}${messageText}<div class="chat-meta"><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>${btn("Balas", "replyChat", k, "chat-reply-button")}</div></div>`;
+							const reactions = Object.entries(m.reactions || {}).filter(([u, emoji]) => (u === uid || u === chatPeer) && reactionOptions.includes(emoji));
+							const badges = reactions.length ? `<div class="chat-reactions">${reactions.map(([u, emoji]) => `<span class="chat-reaction ${u === uid ? "own" : ""}" title="${esc(name(u))}: ${emoji}" aria-label="${esc(name(u))} bereaksi ${emoji}">${emoji}</span>`).join("")}</div>` : "";
+							const picker = chatReactionKey === k ? `<div class="chat-reaction-picker" role="group" aria-label="Pilih reaksi untuk pesan">${reactionOptions.map((emoji, i) => `<button type="button" class="chat-reaction-choice" data-action="chatReact" data-arg="${esc(k)}:${i}" aria-label="${m.reactions?.[uid] === emoji ? "Hapus" : "Pilih"} reaksi ${emoji}" aria-pressed="${m.reactions?.[uid] === emoji}" ${chatReactionBusy ? "disabled" : ""}>${emoji}</button>`).join("")}</div>` : "";
+							return `<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}" id="chat-msg-${esc(k)}">${m.replyTo ? `<button type="button" class="chat-quote" ${original ? `data-action="jumpReply" data-arg="${esc(m.replyTo)}"` : "disabled"}><b>${original ? esc(name(original.from)) : "Pesan sebelumnya"}</b><span>${original ? esc(original.text.slice(0, 90)) : "Pesan sebelumnya sudah tidak tersedia"}</span></button>` : ""}${photo}${messageText}${badges}<div class="chat-meta"><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>${btn("☺", "reactMenu", k, "chat-react-button")}${btn("Balas", "replyChat", k, "chat-reply-button")}</div>${picker}</div>`;
 						}
 					)
 					.join("")
@@ -898,6 +907,19 @@ function drawChat() {
 	if (nearBottom) pane.scrollTop = pane.scrollHeight;
 }
 function handleChatAction(action, key) {
+	if (action === "reactMenu") {
+		if (!chatMessages[key] || chatMessages[key].at <= serverNow() - CHAT_TTL) return true;
+		chatReactionKey = chatReactionKey === key ? "" : key;
+		drawChat();
+		return true;
+	}
+	if (action === "chatReact") {
+		const [messageKey, indexText] = key.split(":");
+		const index = Number(indexText);
+		if (!messageKey || !Number.isInteger(index) || index < 0 || index >= reactionOptions.length) return true;
+		setChatReaction(messageKey, reactionOptions[index]);
+		return true;
+	}
 	if (action === "replyChat") {
 		if (!chatMessages[key] || chatMessages[key].at <= serverNow() - CHAT_TTL) { chatError = "Pesan sudah tidak tersedia."; drawChat(); return true; }
 		chatReplyKey = key;
@@ -913,6 +935,21 @@ function handleChatAction(action, key) {
 		return true;
 	}
 	return false;
+}
+async function setChatReaction(key, emoji) {
+	const self = uid, peer = chatPeer, message = chatMessages[key];
+	if (chatReactionBusy || !self || !peer || !connected || !clockReady || !message || message.at <= serverNow() - CHAT_TTL) return;
+	chatReactionBusy = true;
+	try {
+		await set(R(`${chatPath(self, peer)}/${key}/reactions/${self}`), nextReaction(message.reactions?.[self], emoji));
+		if (uid === self && chatPeer === peer) chatReactionKey = "";
+		chatError = "";
+	} catch (e) {
+		if (uid === self && chatPeer === peer) chatError = "Reaksi gagal disimpan. Coba lagi.";
+	} finally {
+		chatReactionBusy = false;
+		if (uid === self && chatPeer === peer) drawChat();
+	}
 }
 async function cleanChats() {
 	if (cleaning || !uid || !me || !connected || !clockReady) return;
@@ -991,6 +1028,7 @@ async function clearChat() {
 		if (uid === self && chatPeer === peer) {
 			chatMessages = {};
 			chatReplyKey = "";
+			chatReactionKey = "";
 			chatImageDraft = "";
 			refreshChatImagePreview();
 			chatError = "";
@@ -1005,6 +1043,7 @@ async function clearChat() {
 			chatError = gone ? "" : "Could not clear chat. Check Firebase Rules and retry.";
 			if (gone) chatMessages = {};
 			if (gone) chatReplyKey = "";
+			if (gone) chatReactionKey = "";
 			drawChat();
 		}
 	} finally {
