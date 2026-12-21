@@ -200,6 +200,9 @@ const alertTTL = a => (socialTypes.includes(a.type) ? CHAT_TTL : DAY);
 const liveAlerts = () => list(alerts).filter(([k, a]) => clockReady && a.at > serverNow() - alertTTL(a));
 const unread = () => liveAlerts().filter(([k, a]) => !a.readAt).length;
 const unreadPeer = u => liveAlerts().filter(([k, a]) => a.type === "chat" && a.from === u && !a.readAt).length;
+const unreadChats = () => liveAlerts().filter(([, a]) => a.type === "chat" && !a.readAt).length;
+const unreadInbox = () => liveAlerts().filter(([, a]) => ["nudge", "note"].includes(a.type) && !a.readAt).length;
+const navSection = s => ({ chat: "people", nudge: "people", versus: "people", surpriseSend: "people", invite: "games", play: "games", questions: "profile", kotobaBank: "games" })[s] || s;
 function relativeTime(timestamp) {
 	if (!Number.isFinite(Number(timestamp)) || Number(timestamp) <= 0) return "Waktu belum tersedia";
 	const seconds = Math.max(0, Math.floor((serverNow() - Number(timestamp)) / 1000));
@@ -238,6 +241,24 @@ function claimToast(k) {
 function refreshBell() {
 	let b = el.querySelector('[data-action="nav"][data-arg="notifications"]');
 	if (b) b.textContent = "🔔 " + unread();
+	for (const [section, count] of [["people", unreadChats()], ["inbox", unreadInbox()]]) {
+		const button = el.querySelector(`.bottom-nav [data-arg="${section}"]`);
+		if (!button) continue;
+		const icon = button.querySelector(".nav-icon");
+		if (!icon) continue;
+		let badge = icon.querySelector(".nav-badge");
+		if (count && !badge) {
+			badge = document.createElement("b");
+			badge.className = "nav-badge";
+			badge.setAttribute("aria-hidden", "true");
+			icon.append(badge);
+		}
+		if (badge) {
+			if (count) badge.textContent = count > 9 ? "9+" : String(count);
+			else badge.remove();
+		}
+		button.setAttribute("aria-label", `${section === "people" ? "People" : "Inbox"}${count ? `, ${count} ${section === "people" ? "pesan baru" : "nudge atau catatan baru"}` : ""}`);
+	}
 }
 function alertUpdate(v) {
 	alerts = v || {};
@@ -258,6 +279,7 @@ function alertUpdate(v) {
 	alertsReady = true;
 	refreshBell();
 	if (screen === "chat" || roomChatEl) markChatRead();
+	if (screen === "inbox") markInboxRead();
 	render();
 }
 function alertPatch(peer, type, refId, patch, key = "") {
@@ -270,6 +292,18 @@ async function markChatRead() {
 	for (let [k, a] of liveAlerts())
 		if (!a.readAt && a.type === "chat" && a.from === chatPeer) p[k + "/readAt"] = serverTimestamp();
 	if (Object.keys(p).length) await update(R("notifications/" + uid), p).catch(() => {});
+}
+let markingInboxRead = false;
+async function markInboxRead() {
+	if (screen !== "inbox" || document.hidden || markingInboxRead) return;
+	let patch = {};
+	for (const [k, a] of liveAlerts())
+		if (!a.readAt && ["nudge", "note"].includes(a.type)) patch[k + "/readAt"] = serverTimestamp();
+	if (!Object.keys(patch).length) return;
+	markingInboxRead = true;
+	try { await update(R("notifications/" + uid), patch); }
+	catch {}
+	finally { markingInboxRead = false; }
 }
 async function readAlert(k) {
 	let a = alerts[k];
@@ -1621,8 +1655,10 @@ function render() {
 		["ranks", "★", "Report"]
 	]
 		.map(
-			([k, i, n]) =>
-				`<button class="${screen === k ? "active" : ""}" data-action="nav" data-arg="${k}"><span>${i}</span>${n}</button>`
+			([k, i, n]) => {
+				const count = k === "people" ? unreadChats() : k === "inbox" ? unreadInbox() : 0;
+				return `<button type="button" class="${navSection(screen) === k ? "active" : ""}" ${navSection(screen) === k ? 'aria-current="page"' : ""} aria-label="${n}${count ? `, ${count} ${k === "people" ? "pesan baru" : "nudge atau catatan baru"}` : ""}" data-action="nav" data-arg="${k}"><span class="nav-icon">${i}${count ? `<b class="nav-badge" aria-hidden="true">${count > 9 ? "9+" : count}</b>` : ""}</span>${n}</button>`;
+			}
 		)
 		.join("")}</nav><p class="footer">Professionally responsible. Occasionally unserious.</p>`;
 	if (screen === "chat" && el.querySelector("#chat-form")) {
@@ -2082,6 +2118,7 @@ el.addEventListener("click", e => {
 		}
 		screen = x;
 		render();
+		if (x === "inbox") markInboxRead();
 		return;
 	}
 	if (a === "choose") {
@@ -2399,5 +2436,6 @@ document.addEventListener("visibilitychange", () => {
 		cleanChats();
 		maintenance();
 		markChatRead();
+		markInboxRead();
 	}
 });

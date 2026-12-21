@@ -216,6 +216,12 @@ body:not(.locked) main nav.bottom-nav{gap:0;padding-inline:8px;border-top:1px so
 body:not(.locked) main nav.bottom-nav button:not(.secondary):not(.tile),
 body:not(.locked) main nav.bottom-nav button.active:not(.secondary):not(.tile){border:0;border-radius:0;box-shadow:none;background:transparent}
 body:not(.locked) main nav.bottom-nav button.active:not(.secondary):not(.tile){color:var(--accent)}
+body:not(.locked) main nav.bottom-nav button:not(.secondary):not(.tile){position:relative}
+body:not(.locked) main nav.bottom-nav button.active:not(.secondary):not(.tile){font-weight:800}
+body:not(.locked) main nav.bottom-nav button.active::after{content:"";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);width:19px;height:3px;border-radius:4px;background:currentColor}
+nav.bottom-nav .nav-icon{position:relative;display:block;width:max-content;min-width:25px;margin:0 auto 2px;font-size:21px;line-height:1.1}
+nav.bottom-nav .nav-badge{position:absolute;top:-5px;left:calc(100% - 4px);display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;border:1px solid var(--chat-nav,var(--paper));border-radius:10px;background:#b83d38;color:#fff;font:700 10px/1 system-ui,sans-serif;white-space:nowrap}
+:root[data-time-theme="night"] body:not(.locked) .chat-bubble.mine .chat-meta small{color:#352e31;opacity:1}
 
 /* One reaction per player, contained inside the existing chat bubble. */
 .chat-reactions{display:flex;align-items:center;gap:4px;margin-top:6px}

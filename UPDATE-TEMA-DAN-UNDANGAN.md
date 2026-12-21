@@ -14,6 +14,7 @@ Paket ini adalah source lengkap terbaru, digabung dari `On-Duty-Off-Topic-Catata
 - Tampilan chat mengikuti mockup minimalis: header beravatar dan indikator kehadiran, bubble dua warna, kolom pesan dan indikator mengetik dalam satu panel. Menu bawah kini rata dengan halaman, tanpa bayangan mengambang.
 - Ular Tangga Mini pada sesi baru memakai 10 petak obrolan dan bank 20 pertanyaan. Saat mendarat, satu ID pertanyaan tersimpan bersama papan sehingga tampil sama di kedua akun dan tidak berulang sebelum 20 soal dipakai. Bidak memakai avatar profil setiap pemain. Sesi lama tetap pada tujuh petak sebelumnya.
 - Chat penuh dan panel chat ruang game mendukung reaksi cepat: ketuk ☺ pada bubble, pilih ❤️ 😂 🤭 atau 👀. Tiap akun dapat mengganti atau menghapus reaksinya sendiri. Reaksi ikut terhapus bersama pesan atau saat clear chat.
+- Foto yang sudah dikirim dapat diketuk untuk melihat pratinjau layar penuh, ditutup lewat ✕, area luar foto, atau Escape. Pratinjau memakai foto yang sudah tersimpan pada pesan dan ikut tertutup saat pesan dihapus atau kedaluwarsa.
 
 ## Pemasangan
 
@@ -30,5 +31,6 @@ Paket ini adalah source lengkap terbaru, digabung dari `On-Duty-Off-Topic-Catata
 4. Buka chat penuh pada kedua akun. Ketik di akun A; akun B melihat gelembung tiga titik bergerak. Ulangi lewat chat mengambang di ruang game. Berhenti mengetik sekitar tiga detik, kirim pesan, pindah tab, dan tutup chat; indikator harus hilang. Uji dua tab pada akun A untuk memastikan menutup satu tab tidak menghilangkan indikator dari tab A yang masih mengetik.
 5. Buat sesi Ular Tangga baru. Kedua akun melihat avatar profil yang sama untuk masing-masing bidak. Lempar dadu, klik Jalan, lalu cek bahwa kedua layar menampilkan soal yang sama. Mendarat lagi di petak soal seharusnya memunculkan soal berbeda. Buka juga satu sesi lama yang belum selesai untuk memeriksa kompatibilitasnya.
 6. Kirim pesan teks dan foto, lalu beri reaksi dari masing-masing akun. Pastikan memilih emoji yang sama menghapus reaksi sendiri, memilih emoji lain menggantinya, dan reaksi lawan tidak berubah. Ulangi di chat ruang game, lalu uji clear chat dari salah satu akun.
+7. Ketuk foto dari chat penuh dan chat ruang game. Tutup melalui ✕ dan area luar foto; di desktop coba Escape. Hapus chat saat pratinjau terbuka dari akun lain dan pastikan pratinjau ikut tertutup.
 
 Firebase Spark tetap dipakai tanpa Cloud Functions. Tidak ada migrasi atau penghapusan database. Paket ini tidak memuat kredensial atau tautan panggilan pribadi. Tautan harus diisikan saat mengirim catatan.

@@ -1,3 +1,13 @@
+# Menu aktif, pesan baru, dan jam chat malam — 2026-12-21
+- Menu bawah menampilkan garis kecil dan teks tebal pada halaman aktif; chat dan halaman People terkait tetap menunjuk People, sedangkan undangan dan room permainan menunjuk Games. Bar tetap menyatu.
+- Lencana kecil pada People menunjukkan pesan chat belum dibaca, dan pada Inbox menunjukkan nudge atau catatan belum dibaca. Jumlah diperbarui secara real-time; pesan dianggap terbaca saat chat dibuka, sedangkan nudge/catatan saat Inbox dilihat. Notifikasi lain tetap berada di halaman Notifications.
+- Warna jam pada bubble pesan sendiri dibuat gelap saat tema malam agar terbaca di atas bubble oranye. Versi aset dinaikkan untuk pembaruan cache ponsel. Firebase Rules dan struktur data tidak berubah.
+
+# Pratinjau foto chat — 2026-12-17
+- Foto yang dikirim di chat penuh maupun chat ruang game kini dapat diketuk untuk melihat pratinjau layar penuh.
+- Pratinjau ditutup lewat tombol ✕, area luar foto, atau Escape. Tampilan ditutup saat pesan asal hilang dan tidak mengubah isi Firebase maupun aturan delapan jam.
+- Perubahan hanya pada tampilan dan logika klien; Firebase Rules tidak berubah dari paket reaksi chat sebelumnya.
+
 # Reaksi cepat di chat — 2026-12-17
 - Tombol ☺ pada setiap bubble membuka pilihan ❤️ 😂 🤭 👀. Satu akun memiliki paling banyak satu reaksi per pesan; memilih reaksi yang sama menghapusnya.
 - Reaksi tersinkron di chat penuh dan panel chat ruang game. Tidak membuat notifikasi baru. Reaksi disimpan sebagai anak pesan sehingga clear chat dan pembersihan pesan setelah delapan jam ikut menghapusnya.
