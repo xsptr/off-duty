@@ -89,7 +89,7 @@ body.surprise-open{overflow:hidden}
   color:var(--ink);background:var(--paper)
 }
 body.locked{color:#263244}
-body:not(.locked) main button:not(.secondary):not(.tile):not(.chat-quote):not(.chat-reply-button):not(.chat-react-button):not(.chat-reaction-choice):not(.chat-photo-trigger),body:not(.locked) .room-chat-sheet button:not(.secondary):not(.chat-reply-button):not(.chat-quote):not(.room-chat-full):not(.chat-react-button):not(.chat-reaction-choice):not(.chat-photo-trigger){background:var(--button-bg);color:var(--button-ink)}
+body:not(.locked) main button:not(.secondary):not(.tile):not(.chat-quote):not(.chat-reply-button):not(.chat-react-button):not(.chat-reaction-choice):not(.chat-photo-trigger):not(.chat-ui-control),body:not(.locked) .room-chat-sheet button:not(.secondary):not(.chat-reply-button):not(.chat-quote):not(.room-chat-full):not(.chat-react-button):not(.chat-reaction-choice):not(.chat-photo-trigger):not(.chat-ui-control){background:var(--button-bg);color:var(--button-ink)}
 body:not(.locked) button:focus-visible,body:not(.locked) input:focus-visible,body:not(.locked) select:focus-visible,body:not(.locked) textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 body:not(.locked) input,body:not(.locked) select,body:not(.locked) textarea{background:var(--input);color:var(--input-ink);border-color:var(--line)}
 body:not(.locked) .hero{position:relative;overflow:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
@@ -265,3 +265,28 @@ body:not(.locked) main .sticker-panel .sticker-grid button,body:not(.locked) .ro
 body:not(.locked) main .sticker-panel .sticker-tabs button,body:not(.locked) .room-chat-sheet .sticker-panel .sticker-tabs button{background:transparent;color:var(--ink);border:1px solid var(--line)}
 body:not(.locked) main .sticker-panel .sticker-tabs button[aria-pressed="true"],body:not(.locked) .room-chat-sheet .sticker-panel .sticker-tabs button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
 body:not(.locked) main .sticker-panel .sticker-panel-head button,body:not(.locked) .room-chat-sheet .sticker-panel .sticker-panel-head button{background:transparent;color:var(--ink);border:0}
+
+/* Compact chat controls: align with the approved phone mockup. */
+body:not(.locked) .chat-bubble .chat-meta{gap:4px;white-space:nowrap}
+body:not(.locked) .chat-bubble .chat-meta small{margin-right:2px}
+body:not(.locked) .chat-bubble .chat-pin-button,
+body:not(.locked) .room-chat-sheet .chat-bubble .chat-pin-button{display:grid;place-items:center;flex:none;width:27px;height:27px;min-width:27px;min-height:27px;padding:2px;border:0;border-radius:6px;background:transparent;color:inherit;box-shadow:none;opacity:.75;line-height:1}
+body:not(.locked) .chat-bubble .chat-pin-button svg{display:block;width:15px;height:15px}
+body:not(.locked) .chat-bubble .chat-pin-button[aria-pressed="true"]{color:var(--accent);opacity:1}
+.chat-pin-jump svg{display:block;width:16px;height:16px;flex:none}
+body:not(.locked) .chat-pin-bar .chat-pin-jump,
+body:not(.locked) .chat-pin-bar .chat-unpin-button{background:transparent;color:var(--ink);box-shadow:none}
+body:not(.locked) .chat-pin-bar .chat-pin-jump{min-height:36px;border:0}
+body:not(.locked) .chat-pin-bar .chat-unpin-button{min-width:32px;min-height:32px;padding:4px;border:0}
+body:not(.locked) .chat-card .chat-compose-row,
+body:not(.locked) .room-chat-sheet .chat-compose-row{gap:5px;align-items:center}
+body:not(.locked) .chat-card .chat-compose-row .chat-attach,
+body:not(.locked) .room-chat-sheet .chat-compose-row .chat-attach{min-width:39px;width:39px;height:45px;font-size:19px}
+body:not(.locked) .chat-card .chat-compose-row .sticker-trigger,
+body:not(.locked) .room-chat-sheet .chat-compose-row .sticker-trigger{display:grid;place-items:center;flex:none;width:30px;height:45px;min-height:45px;padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);box-shadow:none}
+body:not(.locked) .chat-compose-row .sticker-trigger svg{display:block;width:25px;height:25px}
+body:not(.locked) .chat-card .chat-compose-row textarea,
+body:not(.locked) .room-chat-sheet .chat-compose-row textarea{min-width:0;flex:1;padding:10px}
+body:not(.locked) .chat-card .chat-compose-row [data-chat-send],
+body:not(.locked) .room-chat-sheet .chat-compose-row [data-chat-send]{min-height:45px;padding:8px 11px}
+@media(max-width:360px){body:not(.locked) .chat-card .chat-compose-row .chat-attach,body:not(.locked) .room-chat-sheet .chat-compose-row .chat-attach{min-width:35px;width:35px}body:not(.locked) .chat-card .chat-compose-row .sticker-trigger,body:not(.locked) .room-chat-sheet .chat-compose-row .sticker-trigger{width:28px}body:not(.locked) .chat-card .chat-compose-row [data-chat-send],body:not(.locked) .room-chat-sheet .chat-compose-row [data-chat-send]{padding:8px}}
