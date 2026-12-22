@@ -131,3 +131,14 @@
 - Menambah tombol Balas pada pesan chat, pratinjau pesan yang dibalas, tautan lompat ke pesan asal, dan pemberitahuan jika pesan asal sudah tidak tersedia.
 - Balasan hanya menyimpan ID pesan asal (`replyTo`) dalam pesan baru, tanpa menyalin isi pesan. Clear chat dan pembersihan 8 jam tetap menghapus seluruh data pesan dan rujukannya.
 - Menambah Firebase Rules untuk memvalidasi referensi pesan di percakapan yang sama dan belum kedaluwarsa. Akun, database lama, game, hasil dan statistik yang sudah ada tetap dipertahankan.
+
+## 2026-12-22 — Fitur roadmap terpilih
+
+- Menambah bank reaksi chat (empat pilihan cepat dan 32 pilihan pada tombol +), dengan validasi emoji pada Realtime Database Rules.
+- Menambah draf teks lokal per akun dan lawan bicara; draf pulih saat kembali ke chat, lalu dihapus sesudah pengiriman berhasil, logout, atau clear chat yang terdeteksi.
+- Menambah satu sematan sementara per percakapan, tersinkron ke dua pemain melalui node `chatPins`, hanya berisi ID pesan dan hilang saat pesan asal dihapus atau kedaluwarsa.
+- Menambah 18 stiker bawaan dalam paket Kucing, Panda, dan Marmut Merah Jambu. Pesan menyimpan ID stiker, dapat dibalas atau direaksi, dan tampil juga di chat ruang game.
+- Ronde terakhir menampilkan pertanyaan, jawaban kedua pemain, serta kunci jawaban bila ada sebelum tombol Final Results; sesi yang sudah selesai tetap menampilkan ringkasan soal terakhir.
+- Kartu langkah terakhir Ular Tangga menampilkan pertanyaan dan jawaban atau pilihan lewati pada kedua layar.
+- Mengganti tujuh label game menjadi Oopsinerary, Coincidence Club, Winkognito, Chapter Maybe, Pekaboo, Chatters & Ladders, dan You Know the Rest… tanpa mengubah ID, bank pertanyaan, statistik, atau sesi lama.
+- Memperbarui cache version pada `index.html` dan import modul yang berubah. Memperbaiki harness lokal `test-chat-reply.mjs` agar meneruskan snapshot `data` ke ekspresi Rules.

@@ -10,14 +10,14 @@ export const games = {
 	quest: { name: "Side Quest", min: 1, max: 10, icon: "🧭", desc: "Absolutely unnecessary." }
 };
 Object.assign(games, {
-	story: { name: "Sambung Cerita", min: 2, max: 2, icon: "📖", desc: "Satu cerita, dua penulis." },
-	sync: { name: "Satu Frekuensi", min: 2, max: 2, icon: "📡", desc: "Pikirkan satu kata." },
-	radar: { name: "Radar Kebiasaan", min: 2, max: 2, icon: "📍", desc: "Bandingkan kebiasaan kalian." },
-	plan: { name: "Rencana Dadakan", min: 2, max: 2, icon: "🗺️", desc: "Pilihan spontan berdua." },
-	reply: { name: "Rayu atau Mengelak", min: 2, max: 2, icon: "😉", desc: "Jawaban santai yang sedikit teasing." },
-	fill: { name: "Isi Titik-Titik", min: 2, max: 2, icon: "✏️", desc: "Dua jawaban untuk satu kalimat." }
+	story: { name: "Chapter Maybe", min: 2, max: 2, icon: "📖", desc: "Satu cerita, dua penulis." },
+	sync: { name: "Coincidence Club", min: 2, max: 2, icon: "📡", desc: "Pikirkan satu kata." },
+	radar: { name: "Pekaboo", min: 2, max: 2, icon: "📍", desc: "Bandingkan kebiasaan kalian." },
+	plan: { name: "Oopsinerary", min: 2, max: 2, icon: "🗺️", desc: "Pilihan spontan berdua." },
+	reply: { name: "Winkognito", min: 2, max: 2, icon: "😉", desc: "Jawaban santai yang sedikit teasing." },
+	fill: { name: "You Know the Rest…", min: 2, max: 2, icon: "✏️", desc: "Dua jawaban untuk satu kalimat." }
 });
-games.snake = { name: "Ular Tangga Mini", min: 2, max: 2, icon: "🎲", desc: "Jalan pelan, ngobrol santai." };
+games.snake = { name: "Chatters & Ladders", min: 2, max: 2, icon: "🎲", desc: "Jalan pelan, ngobrol santai." };
 games.kotoba = { name: "Kotoba Kissa", min: 2, max: 2, icon: "🍵", desc: "Tebak arti kotoba berdua, tanpa kanji." };
 export const choices = [
 	["Ngopi", "Cari makan"],

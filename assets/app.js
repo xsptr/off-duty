@@ -4,7 +4,8 @@ import { wheelCandidates, chooseWheel, wheelAngle } from "./game-wheel.js";
 import { greetingFor, themeFor } from "./greeting.js?v=20261215-2";
 import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.js?v=20261210-9";
 import { ladders, snakes, legacyPrompts, promptSquares, promptForBoard, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js?v=20261216-5";
-import { reactionOptions, nextReaction } from "./chat-reactions.js?v=20261217-1";
+import { quickReactions, reactionOptions, nextReaction } from "./chat-reactions.js?v=20261222-1";
+import { stickers, stickerById, stickerSvg } from "./stickers.js?v=20261222-1";
 import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-9";
 import { modesFor, poolFor, choosePool, questionCountForSession, selectionFieldsForSession, customData, customLabel } from "./questions.js?v=20261210-9";
 import { firebaseConfig, avatars, statuses } from "./config.js";
@@ -21,7 +22,7 @@ import {
 	banks,
 	modeLabels,
 	instructions
-} from "./content.js?v=20261210-9";
+} from "./content.js?v=20261222-1";
 import { list, ids, accepted, bingoLines, shuffled, boardState } from "./engine.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
@@ -68,6 +69,8 @@ let auth,
 	sessions = {},
 	inbox = {},
 	answerCache = {},
+	finishedAnswers = {},
+	lastRevealShown = new Set(),
 	unsubs = [],
 	sessionUnsubs = {},
 	screen = "home",
@@ -395,8 +398,7 @@ function maybeFinish(id, s) {
 	else if (["ttt", "connect"].includes(s.type)) {
 		let w = s.type === "ttt" ? 3 : 7;
 		if (boardState(s.moves, accepted(s), w, w === 3 ? 3 : 6, w === 3 ? 3 : 4).done) finalize(id, s).catch(() => {});
-	} else if (roundGames.includes(s.type) && s.round + 1 === s.total && answerCache[id + ":" + s.round]?.all)
-		finalize(id, s).catch(() => {});
+	}
 }
 function roundLabel(s, r, v) {
 	if (v < 0) return "Skipped";
@@ -615,6 +617,14 @@ const CHAT_TTL = 8 * 60 * 60 * 1000;
 const CHAT_IMAGE_MAX = 200000;
 let chatPeer = "",
 	chatMessages = {},
+	chatLoaded = false,
+	chatPin = "",
+	chatPinOff = null,
+	chatDraft = "",
+	stickerPanelOpen = false,
+	stickerPack = "Kucing",
+	chatStickerBusy = false,
+	reactionExpanded = false,
 	chatReplyKey = "",
 	chatReactionKey = "",
 	chatReactionBusy = false,
@@ -666,6 +676,24 @@ function homeSky(theme) {
 	return `<svg class="home-sky" viewBox="0 0 132 110" aria-hidden="true" focusable="false">${scenes[theme]}</svg>`;
 }
 const chatPath = (a, b) => "chats/" + [a, b].sort().join("/");
+const chatPinPath = (a, b) => "chatPins/" + [a, b].sort().join("/");
+const chatDraftKey = (a, b) => `off-duty-draft:${a}:${b}`;
+function localDraft(key, value) {
+	try {
+		if (value === undefined) return localStorage.getItem(key) || "";
+		if (value) localStorage.setItem(key, value);
+		else localStorage.removeItem(key);
+	} catch (_) { return ""; }
+}
+function clearAccountDrafts(account) {
+	try {
+		const prefix = `off-duty-draft:${account}:`;
+		for (let i = localStorage.length - 1; i >= 0; i--) {
+			const key = localStorage.key(i);
+			if (key?.startsWith(prefix)) localStorage.removeItem(key);
+		}
+	} catch (_) { /* Storage may be disabled. */ }
+}
 const typingPath = (a, b) => "typing/" + [a, b].sort().join("/");
 function drawTyping() {
 	const indicator = (roomChatEl || el).querySelector("#chat-typing");
@@ -743,6 +771,7 @@ function closeChat() {
 	peerTyping = {};
 	typingDisplayTimer = null;
 	if (chatOff) chatOff();
+	if (chatPinOff) chatPinOff();
 	window.visualViewport?.removeEventListener("resize", positionRoomChat);
 	window.visualViewport?.removeEventListener("scroll", positionRoomChat);
 	roomChatEl?.remove();
@@ -750,8 +779,15 @@ function closeChat() {
 	document.body.classList.remove("room-chat-open");
 	el.inert = false;
 	chatOff = null;
+	chatPinOff = null;
 	chatPeer = "";
 	chatMessages = {};
+	chatLoaded = false;
+	chatPin = "";
+	chatDraft = "";
+	stickerPanelOpen = false;
+	chatStickerBusy = false;
+	reactionExpanded = false;
 	chatReplyKey = "";
 	chatReactionKey = "";
 	chatReactionBusy = false;
@@ -771,11 +807,26 @@ function stopChat() {
 function subscribeChat(peer) {
 	closeChat();
 	chatPeer = peer;
+	chatDraft = localDraft(chatDraftKey(uid, peer));
 	subscribeTyping(peer);
+	chatPinOff = onValue(R(chatPinPath(uid, peer)), snap => {
+		chatPin = snap.val() || "";
+		if (chatLoaded) validateChatPin();
+		drawChat();
+	}, () => { chatPin = ""; drawChat(); });
 	chatOff = onValue(
 		R(chatPath(uid, peer)),
 		snap => {
+			const hadMessages = chatLoaded && Object.keys(chatMessages).length > 0;
 			chatMessages = snap.val() || {};
+			chatLoaded = true;
+			if (hadMessages && !snap.exists()) {
+				localDraft(chatDraftKey(uid, peer), "");
+				chatDraft = "";
+				const field = (roomChatEl || el).querySelector("#chat-input");
+				if (field) field.value = "";
+			}
+			validateChatPin();
 			drawChat();
 		},
 		() => {
@@ -791,7 +842,55 @@ function openChat(peer) {
 	render();
 }
 function chatComposer(room = false) {
-	return `<div id="chat-typing" class="chat-typing" role="status" aria-live="polite" hidden><span class="typing-bubble" aria-hidden="true"><i></i><i></i><i></i></span></div><form id="chat-form" class="chat-form"><div id="chat-image-preview" class="chat-image-preview"></div><div class="chat-compose-row"><input id="chat-file" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label="Pilih foto"><label for="chat-file" class="chat-attach" title="Lampirkan foto" aria-label="Lampirkan foto">📷</label><label class="sr-only" for="chat-input">Pesan</label><textarea id="chat-input" name="message" maxlength="500" rows="1" enterkeyhint="enter" placeholder="Tulis pesan…"></textarea><button type="button" data-chat-send>Kirim</button></div></form>`;
+	return `<div id="chat-typing" class="chat-typing" role="status" aria-live="polite" hidden><span class="typing-bubble" aria-hidden="true"><i></i><i></i><i></i></span></div><form id="chat-form" class="chat-form"><div id="chat-image-preview" class="chat-image-preview"></div><div id="sticker-panel" class="sticker-panel" hidden></div><div class="chat-compose-row"><input id="chat-file" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label="Pilih foto"><label for="chat-file" class="chat-attach" title="Lampirkan foto" aria-label="Lampirkan foto">📷</label><button type="button" class="sticker-trigger" data-chat-sticker-toggle aria-label="Pilih stiker" aria-expanded="false" title="Stiker"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h11.5L24.5 10v10.5A4 4 0 0 1 20.5 24H7.5a4 4 0 0 1-4-4V7.5a4 4 0 0 1 2.5-4Z"/><path d="M17.5 3.5V8a2 2 0 0 0 2 2h5"/><path d="M9 14.5h.1m9.8 0h.1M9 18.5q5 4 10 0"/></svg></button><label class="sr-only" for="chat-input">Pesan</label><textarea id="chat-input" name="message" maxlength="500" rows="1" enterkeyhint="enter" placeholder="Tulis pesan…">${esc(chatDraft)}</textarea><button type="button" data-chat-send>Kirim</button></div></form>`;
+}
+function stickerPreview(message, size = "small") {
+	const sticker = stickerById(message?.stickerId);
+	return sticker ? `<span class="sticker-preview ${size}" aria-label="Stiker ${esc(sticker.label)}">${stickerSvg(sticker)}</span>` : "";
+}
+function chatMessageSummary(message) {
+	const sticker = stickerById(message?.stickerId);
+	return sticker ? `Stiker: ${sticker.label}` : String(message?.text || "Pesan").slice(0, 90);
+}
+function validateChatPin() {
+	if (!chatPin || !chatLoaded || !clockReady || !connected) return;
+	const message = chatMessages[chatPin];
+	if (message && Number(message.at) > serverNow() - CHAT_TTL) return;
+	set(R(chatPinPath(uid, chatPeer)), null).catch(() => {});
+}
+function drawStickerPanel() {
+	const root = roomChatEl || el, panel = root.querySelector("#sticker-panel");
+	if (!panel) return;
+	panel.hidden = !stickerPanelOpen;
+	const trigger = root.querySelector("[data-chat-sticker-toggle]");
+	if (trigger) trigger.setAttribute("aria-expanded", String(stickerPanelOpen));
+	if (!stickerPanelOpen) return;
+	panel.innerHTML = `<div class="sticker-panel-head"><b>Stiker kecil.</b><button type="button" data-chat-sticker-close aria-label="Tutup stiker">✕</button></div><div class="sticker-tabs">${["Kucing", "Panda", "Marmut"].map(pack => `<button type="button" data-sticker-tab="${pack}" aria-pressed="${stickerPack === pack}">${pack}</button>`).join("")}</div><div class="sticker-grid">${stickers.filter(s => s.pack === stickerPack).map(s => `<button type="button" data-sticker-id="${s.id}" aria-label="Kirim stiker ${esc(s.label)}">${stickerSvg(s)}<small>${esc(s.label)}</small></button>`).join("")}</div>`;
+}
+function handleStickerClick(target) {
+	if (target.closest("[data-chat-sticker-toggle]")) { stickerPanelOpen = !stickerPanelOpen; drawStickerPanel(); return true; }
+	if (target.closest("[data-chat-sticker-close]")) { stickerPanelOpen = false; drawStickerPanel(); return true; }
+	const tab = target.closest("[data-sticker-tab]");
+	if (tab) { stickerPack = tab.dataset.stickerTab; drawStickerPanel(); return true; }
+	const choice = target.closest("[data-sticker-id]");
+	if (choice) { sendSticker(choice.dataset.stickerId); return true; }
+	return false;
+}
+async function sendSticker(id) {
+	if (!stickerById(id) || !chatPeer || !connected || chatClearing || chatStickerBusy) return;
+	const self = uid, peer = chatPeer, replyKey = chatReplyKey;
+	if (replyKey && (!chatMessages[replyKey] || chatMessages[replyKey].at <= serverNow() - CHAT_TTL)) {
+		chatReplyKey = ""; chatError = "Pesan yang dibalas sudah tidak tersedia."; drawChat(); return;
+	}
+	chatStickerBusy = true;
+	try {
+		const key = push(R(chatPath(self, peer))).key;
+		const patch = { [`${chatPath(self, peer)}/${key}`]: { from: self, text: "🎨 Stiker", stickerId: id, at: serverTimestamp(), ...(replyKey ? { replyTo: replyKey } : {}) } };
+		alertPatch(peer, "chat", key, patch);
+		await update(R(), patch);
+		if (chatPeer === peer) { chatReplyKey = ""; stickerPanelOpen = false; chatError = ""; drawChat(); drawStickerPanel(); }
+	} catch (e) { if (chatPeer === peer) { chatError = "Stiker gagal dikirim. Coba lagi."; drawChat(); } }
+	finally { chatStickerBusy = false; }
 }
 function chatImageValid(value) {
 	return typeof value === "string" && value.length <= CHAT_IMAGE_MAX && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
@@ -912,11 +1011,12 @@ function openRoomChat(peer) {
 	subscribeChat(peer);
 	roomChatEl = document.createElement("div");
 	roomChatEl.className = "room-chat-overlay";
-	roomChatEl.innerHTML = `<div class="room-chat-backdrop" data-room-action="close" aria-hidden="true"></div><section class="room-chat-sheet" role="dialog" aria-modal="true" aria-label="Chat dengan ${esc(name(peer))}"><div class="room-chat-head"><span class="chat-head-avatar" aria-hidden="true">${esc(face(peer))}</span><div class="chat-head-copy"><b>${esc(name(peer))} <span class="chat-peer-presence">${presenceIndicator(peer)}</span></b><small>Pesan berlaku 8 jam · percakapan privat kalian</small></div><button type="button" class="secondary" data-room-action="close" aria-label="Tutup chat">✕</button></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer(true)}<button type="button" class="room-chat-full" data-room-action="full">Buka chat penuh</button></section>`;
+	roomChatEl.innerHTML = `<div class="room-chat-backdrop" data-room-action="close" aria-hidden="true"></div><section class="room-chat-sheet" role="dialog" aria-modal="true" aria-label="Chat dengan ${esc(name(peer))}"><div class="room-chat-head"><span class="chat-head-avatar" aria-hidden="true">${esc(face(peer))}</span><div class="chat-head-copy"><b>${esc(name(peer))} <span class="chat-peer-presence">${presenceIndicator(peer)}</span></b><small>Pesan berlaku 8 jam · percakapan privat kalian</small></div><button type="button" class="secondary" data-room-action="close" aria-label="Tutup chat">✕</button></div><div id="chat-pin-bar"></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer(true)}<button type="button" class="room-chat-full" data-room-action="full">Buka chat penuh</button></section>`;
 	document.body.append(roomChatEl);
 	document.body.classList.add("room-chat-open");
 	el.inert = true;
 	roomChatEl.addEventListener("click", e => {
+		if (handleStickerClick(e.target)) return;
 		if (e.target.closest("[data-chat-send]")) { sendChat(roomChatEl.querySelector("#chat-form")); return; }
 		if (e.target.closest("[data-chat-remove]")) { chatImageRequest++; chatImageDraft = ""; chatImageError = ""; chatImageBusy = false; refreshChatImagePreview(); return; }
 		const photo = e.target.closest("[data-chat-photo]");
@@ -937,7 +1037,7 @@ function openRoomChat(peer) {
 		e.target.value = "";
 		attachChatImage(file);
 	});
-	roomChatEl.addEventListener("input", e => { resizeChatInput(e.target); onChatTypingInput(e.target); });
+	roomChatEl.addEventListener("input", e => { resizeChatInput(e.target); onChatTypingInput(e.target); saveChatDraft(e.target); });
 	roomChatEl.addEventListener("keydown", e => {
 		if (e.key === "Escape") { closeChat(); render(); }
 	});
@@ -964,9 +1064,11 @@ function drawChat() {
 	if (chatPhotoOverlay && !visible[chatPhotoMessageKey]) closeChatPhoto();
 	if (chatReplyKey && !visible[chatReplyKey]) chatReplyKey = "";
 	if (chatReactionKey && !visible[chatReactionKey]) chatReactionKey = "";
+	const pinBar = root.querySelector("#chat-pin-bar"), pinned = visible[chatPin];
+	if (pinBar) pinBar.innerHTML = pinned ? `<div class="chat-pin-bar"><button type="button" data-action="jumpReply" data-arg="${esc(chatPin)}" aria-label="Buka pesan yang disematkan">📌 ${stickerPreview(pinned)}<span><b>${esc(name(pinned.from))} · ${new Date(pinned.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</b><small>${esc(chatMessageSummary(pinned))}</small></span></button><button type="button" class="chat-unpin-button" data-action="pinChat" data-arg="${esc(chatPin)}" aria-label="Lepas sematan">✕</button></div>` : "";
 	let replyBar = root.querySelector("#chat-reply-bar");
 	if (replyBar) replyBar.innerHTML = chatReplyKey
-		? `<div class="chat-reply-selection"><div><b>Balas ${esc(name(visible[chatReplyKey].from))}</b><small>${esc(visible[chatReplyKey].text.slice(0, 90))}</small></div>${btn("✕", "cancelReply", "", "secondary")}</div>`
+		? `<div class="chat-reply-selection">${stickerPreview(visible[chatReplyKey])}<div><b>Balas ${esc(name(visible[chatReplyKey].from))}</b><small>${esc(chatMessageSummary(visible[chatReplyKey]))}</small></div>${btn("✕", "cancelReply", "", "secondary")}</div>`
 		: "";
 	pane.innerHTML = (chatError ? `<p class="error">${esc(chatError)}</p>` : "") +
 		(rows.length
@@ -974,22 +1076,32 @@ function drawChat() {
 					.map(
 						([k, m]) => {
 							let original = m.replyTo ? visible[m.replyTo] : null;
+							const sticker = stickerById(m.stickerId);
 							const photo = chatImageValid(m.image) ? `<button type="button" class="chat-photo-trigger" data-chat-photo="${esc(k)}" aria-label="Lihat foto dari ${esc(name(m.from))}"><img class="chat-photo" src="${esc(m.image)}" alt="" loading="lazy"></button>` : "";
-							const messageText = m.image && m.text === "📷 Foto" ? "" : `<div class="chat-message-text">${esc(m.text)}</div>`;
+							const messageText = sticker ? `<div class="chat-sticker" aria-label="Stiker ${esc(sticker.label)}">${stickerSvg(sticker)}</div>` : m.image && m.text === "📷 Foto" ? "" : `<div class="chat-message-text">${esc(m.text)}</div>`;
 							const reactions = Object.entries(m.reactions || {}).filter(([u, emoji]) => (u === uid || u === chatPeer) && reactionOptions.includes(emoji));
 							const badges = reactions.length ? `<div class="chat-reactions">${reactions.map(([u, emoji]) => `<span class="chat-reaction ${u === uid ? "own" : ""}" title="${esc(name(u))}: ${emoji}" aria-label="${esc(name(u))} bereaksi ${emoji}">${emoji}</span>`).join("")}</div>` : "";
-							const picker = chatReactionKey === k ? `<div class="chat-reaction-picker" role="group" aria-label="Pilih reaksi untuk pesan">${reactionOptions.map((emoji, i) => `<button type="button" class="chat-reaction-choice" data-action="chatReact" data-arg="${esc(k)}:${i}" aria-label="${m.reactions?.[uid] === emoji ? "Hapus" : "Pilih"} reaksi ${emoji}" aria-pressed="${m.reactions?.[uid] === emoji}" ${chatReactionBusy ? "disabled" : ""}>${emoji}</button>`).join("")}</div>` : "";
-							return `<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}" id="chat-msg-${esc(k)}">${m.replyTo ? `<button type="button" class="chat-quote" ${original ? `data-action="jumpReply" data-arg="${esc(m.replyTo)}"` : "disabled"}><b>${original ? esc(name(original.from)) : "Pesan sebelumnya"}</b><span>${original ? esc(original.text.slice(0, 90)) : "Pesan sebelumnya sudah tidak tersedia"}</span></button>` : ""}${photo}${messageText}${badges}<div class="chat-meta"><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>${btn("☺", "reactMenu", k, "chat-react-button")}${btn("Balas", "replyChat", k, "chat-reply-button")}</div>${picker}</div>`;
+							const picker = chatReactionKey === k ? `<div class="chat-reaction-picker" role="group" aria-label="Pilih reaksi untuk pesan">${quickReactions.map((emoji, i) => `<button type="button" class="chat-reaction-choice" data-action="chatReact" data-arg="${esc(k)}:${i}" aria-label="${m.reactions?.[uid] === emoji ? "Hapus" : "Pilih"} reaksi ${emoji}" aria-pressed="${m.reactions?.[uid] === emoji}" ${chatReactionBusy ? "disabled" : ""}>${emoji}</button>`).join("")}<button type="button" class="chat-reaction-more" data-action="moreReactions" aria-expanded="${reactionExpanded}">＋</button>${reactionExpanded ? `<div class="chat-emoji-bank">${reactionOptions.slice(quickReactions.length).map((emoji, i) => `<button type="button" class="chat-reaction-choice" data-action="chatReact" data-arg="${esc(k)}:${i + quickReactions.length}" aria-label="${m.reactions?.[uid] === emoji ? "Hapus" : "Pilih"} reaksi ${emoji}" aria-pressed="${m.reactions?.[uid] === emoji}" ${chatReactionBusy ? "disabled" : ""}>${emoji}</button>`).join("")}</div>` : ""}</div>` : "";
+							return `<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}" id="chat-msg-${esc(k)}">${m.replyTo ? `<button type="button" class="chat-quote" ${original ? `data-action="jumpReply" data-arg="${esc(m.replyTo)}"` : "disabled"}>${original ? stickerPreview(original) : ""}<b>${original ? esc(name(original.from)) : "Pesan sebelumnya"}</b><span>${original ? esc(chatMessageSummary(original)) : "Pesan sebelumnya sudah tidak tersedia"}</span></button>` : ""}${photo}${messageText}${badges}<div class="chat-meta"><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>${chatPin === k ? '<span class="chat-pin-mark" aria-label="Disematkan">📌</span>' : ""}${btn("☺", "reactMenu", k, "chat-react-button")}${btn("Balas", "replyChat", k, "chat-reply-button")}<button type="button" class="chat-pin-button" data-action="pinChat" data-arg="${esc(k)}" aria-label="${chatPin === k ? "Lepas sematan" : "Sematkan pesan"}">📌</button></div>${picker}</div>`;
 						}
 					)
 					.join("")
 			: '<p class="muted center">No recent messages. Say something unnecessary.</p>');
 	if (nearBottom) pane.scrollTop = pane.scrollHeight;
+	drawStickerPanel();
 }
 function handleChatAction(action, key) {
+	if (action === "pinChat") {
+		const message = chatMessages[key];
+		if (!connected || !chatPeer || !clockReady || (chatPin !== key && (!message || message.at <= serverNow() - CHAT_TTL))) return true;
+		set(R(chatPinPath(uid, chatPeer)), chatPin === key ? null : key).catch(() => { chatError = "Sematan gagal disimpan."; drawChat(); });
+		return true;
+	}
+	if (action === "moreReactions") { reactionExpanded = !reactionExpanded; drawChat(); return true; }
 	if (action === "reactMenu") {
 		if (!chatMessages[key] || chatMessages[key].at <= serverNow() - CHAT_TTL) return true;
 		chatReactionKey = chatReactionKey === key ? "" : key;
+		reactionExpanded = false;
 		drawChat();
 		return true;
 	}
@@ -1015,6 +1127,11 @@ function handleChatAction(action, key) {
 		return true;
 	}
 	return false;
+}
+function saveChatDraft(field) {
+	if (field?.id !== "chat-input" || !chatPeer || !uid) return;
+	chatDraft = field.value;
+	localDraft(chatDraftKey(uid, chatPeer), chatDraft);
 }
 async function setChatReaction(key, emoji) {
 	const self = uid, peer = chatPeer, message = chatMessages[key];
@@ -1045,6 +1162,11 @@ async function cleanChats() {
 				patch[m.key] = null;
 			});
 			if (Object.keys(patch).length && uid === self) await update(R(path), patch);
+			const pinRef = R(chatPinPath(self, peer)), pin = (await get(pinRef)).val();
+			if (pin && uid === self) {
+				const pinned = (await get(R(`${path}/${pin}`))).val();
+				if (!pinned || pinned.at <= serverNow() - CHAT_TTL) await set(pinRef, null);
+			}
 		}
 	} catch (e) {
 		console.warn("Chat cleanup:", e.code || e.message);
@@ -1075,6 +1197,7 @@ async function sendChat(form) {
 		alertPatch(peer, "chat", key, patch);
 		await update(R(), patch);
 		if (field.value.trim() === text) field.value = "";
+		saveChatDraft(field);
 		if (!field.value.trim()) clearTyping();
 		resizeChatInput(field);
 		if (chatPeer === peer && chatImageDraft === image) { chatImageDraft = ""; chatImageError = ""; refreshChatImagePreview(); }
@@ -1104,10 +1227,14 @@ async function clearChat() {
 	if (button) button.disabled = true;
 	try {
 		const path = R(chatPath(self, peer));
-		if ((await get(path)).exists()) await set(path, null);
+		if ((await get(path)).exists()) await update(R(), { [chatPath(self, peer)]: null, [chatPinPath(self, peer)]: null });
+		else if (chatPin) await set(R(chatPinPath(self, peer)), null);
+		localDraft(chatDraftKey(self, peer), "");
 		if (uid === self && chatPeer === peer) {
 			chatMessages = {};
 			chatReplyKey = "";
+			chatDraft = "";
+			chatPin = "";
 			chatReactionKey = "";
 			chatImageDraft = "";
 			refreshChatImagePreview();
@@ -1178,6 +1305,8 @@ const stop = () => {
 	sessionUnsubs = {};
 	sessions = {};
 	answerCache = {};
+	finishedAnswers = {};
+	lastRevealShown.clear();
 	index = {};
 	people = {};
 	presence = {};
@@ -1393,6 +1522,13 @@ function syncSessions() {
 					R("sessions/" + id),
 					s => {
 						sessions[id] = s.val();
+						if (s.val()?.status === "finished" && roundGames.includes(s.val().type) && !finishedAnswers[id]) {
+							finishedAnswers[id] = { loading: true };
+							get(R(`answers/${id}/${s.val().total - 1}`)).then(snapshot => {
+								finishedAnswers[id] = { all: snapshot.val() || {} };
+								render();
+							}).catch(() => { delete finishedAnswers[id]; });
+						}
 						if (s.val()?.status === "finished" && !s.val().statsQueued) finalize(id, s.val(), true);
 						if (s.val() && gameId === id && screen === "play") loadAnswers(id, s.val());
 						maybeFinish(id, s.val());
@@ -1567,7 +1703,7 @@ function render() {
 	if (screen === "chat") {
 		html +=
 			`<div class="chat-page-title">${btn("← People", "nav", "people", "secondary")}<div class="eyebrow">Private conversation</div><h1>Chat.</h1></div>` +
-			`<section class="chat-card" aria-label="Chat dengan ${esc(name(chatPeer))}"><div class="chat-head"><span class="chat-head-avatar" aria-hidden="true">${esc(face(chatPeer))}</span><div class="chat-head-copy"><b>${esc(name(chatPeer))} <span class="chat-peer-presence">${presenceIndicator(chatPeer)}</span></b><small>Pesan berlaku 8 jam</small></div></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer()}</section><div class="chat-maintenance">${btn("Hapus chat untuk keduanya", "clearChat", "", "secondary full")}<p class="muted">Chat yang dihapus hilang untuk kedua pemain. Pesan yang berumur lebih dari 8 jam dibersihkan saat salah satu pemain terhubung.</p></div>`;
+			`<section class="chat-card" aria-label="Chat dengan ${esc(name(chatPeer))}"><div class="chat-head"><span class="chat-head-avatar" aria-hidden="true">${esc(face(chatPeer))}</span><div class="chat-head-copy"><b>${esc(name(chatPeer))} <span class="chat-peer-presence">${presenceIndicator(chatPeer)}</span></b><small>Pesan berlaku 8 jam</small></div></div><div id="chat-pin-bar"></div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><div id="chat-reply-bar"></div>${chatComposer()}</section><div class="chat-maintenance">${btn("Hapus chat untuk keduanya", "clearChat", "", "secondary full")}<p class="muted">Chat yang dihapus hilang untuk kedua pemain. Pesan yang berumur lebih dari 8 jam dibersihkan saat salah satu pemain terhubung.</p></div>`;
 	}
 	if (screen === "people") {
 		html += heading("The usual suspects", "People.");
@@ -1667,13 +1803,21 @@ function render() {
 		drawTyping();
 		return;
 	}
+	const showingLastAnswer = screen === "play" && sessions[gameId]?.status === "active" &&
+		roundGames.includes(sessions[gameId]?.type) && (sessions[gameId].round || 0) + 1 === sessions[gameId].total &&
+		!!answerCache[gameId + ":" + (sessions[gameId].round || 0)]?.all;
 	if (
 		document.activeElement?.matches("input,textarea,select") &&
 		el.contains(document.activeElement) &&
-		!el.querySelector("#access")
+		!el.querySelector("#access") && !showingLastAnswer
 	)
 		return;
+	if (showingLastAnswer) document.activeElement?.blur();
 	el.innerHTML = html;
+	if (showingLastAnswer && !lastRevealShown.has(gameId)) {
+		lastRevealShown.add(gameId);
+		requestAnimationFrame(() => el.querySelector(".final-round-reveal")?.scrollIntoView({ block: "start" }));
+	}
 	if (screen === "chat") {
 		drawChat();
 		drawTyping();
@@ -1697,7 +1841,7 @@ function snakeView(s) {
 	}).join("");
 	let info = `<div class="snake-players">${p.map((u, i) => `<div class="snake-player ${player === i && b.phase !== "done" ? "active" : ""}"><span>${faceFor(i)}</span><div><b>${esc(name(u))}</b><small>Petak ${b[i ? "p1" : "p0"]}/30</small></div></div>`).join("")}</div>`;
 	info += `<div class="snake-board" role="img" aria-label="Papan ular tangga 30 petak">${cells}</div><p class="muted snake-paths">🪜 3→11 · 8→16 · 19→27<br>🐍 14→5 · 21→10 · 26→17</p>`;
-	if (b.last) info += card(`<small>Langkah terakhir · ${esc(name(p[b.last.player]))}</small><p>🎲 ${b.last.roll} · ${b.last.from || "Mulai"} → ${b.last.land}${b.last.to !== b.last.land ? " → " + b.last.to : ""}</p>${b.last.note ? `<p>💬 ${esc(b.last.note)}</p>` : ""}`);
+	if (b.last) info += card(`<small>Langkah terakhir · ${esc(name(p[b.last.player]))}</small><p>🎲 ${b.last.roll} · ${b.last.from || "Mulai"} → ${b.last.land}${b.last.to !== b.last.land ? " → " + b.last.to : ""}</p>${b.last.note ? `<div class="snake-last-answer"><b>💬 ${esc(promptForBoard(b) || "Pertanyaan petak " + b.last.land)}</b><p>${esc(b.last.note)}</p></div>` : ""}`);
 	if (b.phase === "done") return info + card(`<h2>🏁 ${esc(name(p[b.last.player]))} sampai di petak 30!</h2><p>Menyiapkan hasil akhir…</p>`);
 	if (b.phase === "prompt") {
 		info += card(`<div class="eyebrow">Petak obrolan · ${b.last.land}</div><h2>${esc(promptForBoard(b) || "Pilih satu hal seru untuk diceritakan.")}</h2><p class="muted">${esc(name(p[player]))} menjawab atau melewati. Pertanyaan ini terlihat di kedua layar.</p>${myTurn ? `<form id="snake-note"><label>Jawaban singkat (opsional)</label><input name="note" maxlength="180" placeholder="Tulis jawaban…"><button class="full">Kirim & lanjut</button></form>${btn("Lewati & lanjut", "snakeSkip", "", "secondary full")}` : '<p class="muted">Menunggu jawaban temanmu…</p>'}`);
@@ -1735,6 +1879,18 @@ async function submitSnakeNote(note) {
 	alertPatch(accepted(s)[next.turn % 2], "turn", id, patch, `snake_${id}_${next.turn}`);
 	await update(R(), patch).catch(() => {});
 }
+function lastRoundReveal(id, s) {
+	if (!roundGames.includes(s.type)) return "";
+	const r = s.total - 1, data = finishedAnswers[id]?.all || answerCache[id + ":" + r]?.all;
+	if (!data) return card('<p class="muted">Memuat jawaban soal terakhir…</p>');
+	const question = questionAt(s, s.type === "story" ? 0 : r);
+	const prompt = Array.isArray(question) ? question[0] : question;
+	const headingText = s.type === "choice" ? "This or that?" : s.type === "rps" ? "Choose your weapon (of comedy)." : String(prompt || "Soal terakhir");
+	let answerRows = accepted(s).map(u => `<p><b>${esc(name(u))}</b>: ${esc(roundLabel(s, r, data[u]?.value) ?? "—")}</p>`).join("");
+	let correct = "";
+	if (["trivia", "kotoba"].includes(s.type) && Array.isArray(question)) correct = `<p><b>Jawaban benar:</b> ${esc(question[1]?.[question[2]] ?? "—")}</p>`;
+	return card(`<div class="eyebrow">Jawaban terakhir</div><h3>${esc(headingText)}</h3>${answerRows}${correct}`);
+}
 function playView(id, s) {
 	let g = games[s.type],
 		p = accepted(s),
@@ -1749,7 +1905,9 @@ function playView(id, s) {
 		if (host && p.length >= g.min && (g.max !== 2 || p.length === 2)) h += btn("Start with accepted players", "start", id, "full");
 		return h + '<p class="muted">Waiting for invitations.</p>';
 	}
-	if (s.status === "finished") return h + resultView(id, s);
+	if (s.status === "finished") return h + lastRoundReveal(id, s) + resultView(id, s);
+	if (roundGames.includes(s.type) && r + 1 === s.total && answerCache[id + ":" + r]?.all)
+		return h + `<section class="final-round-reveal" role="status">${lastRoundReveal(id, s)}${btn("Lihat hasil akhir", "next", id, "full")}</section>`;
 	if (s.type === "snake") return h + snakeView(s);
 	if (s.type === "ttt" || s.type === "connect") {
 		let w = s.type === "ttt" ? 3 : 7,
@@ -2023,8 +2181,9 @@ el.addEventListener("change", e => {
 	e.target.value = "";
 	attachChatImage(file);
 });
-el.addEventListener("input", e => { resizeChatInput(e.target); onChatTypingInput(e.target); });
+el.addEventListener("input", e => { resizeChatInput(e.target); onChatTypingInput(e.target); saveChatDraft(e.target); });
 el.addEventListener("click", e => {
+	if (handleStickerClick(e.target)) return;
 	if (e.target.closest("[data-chat-send]")) { sendChat(el.querySelector("#chat-form")); return; }
 	if (e.target.closest("[data-chat-remove]")) { chatImageRequest++; chatImageDraft = ""; chatImageError = ""; chatImageBusy = false; refreshChatImagePreview(); return; }
 	const photo = e.target.closest("[data-chat-photo]");
@@ -2236,6 +2395,7 @@ el.addEventListener("click", e => {
 			return;
 		}
 		if (a === "logout") {
+			if (uid) clearAccountDrafts(uid);
 			await signOut(auth);
 			return;
 		}
