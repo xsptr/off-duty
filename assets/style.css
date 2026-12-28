@@ -238,10 +238,6 @@ body:not(.locked) main .home-person .presence-dot.active{color:#287a45}
 :root[data-time-theme="night"] body:not(.locked) main .home-person .presence-dot.offline{color:#fff5e7}
 :root[data-time-theme="night"] body:not(.locked) main .home-person .presence-dot.background{color:#101820;text-shadow:1px 0 #c1c6d2,-1px 0 #c1c6d2,0 1px #c1c6d2,0 -1px #c1c6d2}
 :root[data-time-theme="night"] body:not(.locked) main .home-person .presence-dot.active{color:#8bd49d}
-body:not(.locked) .home-hero{background:var(--surface);color:var(--ink)}
-body:not(.locked) .home-hero .eyebrow{color:var(--muted)}
-body:not(.locked) .home-hero .home-intro{color:var(--muted)}
-body:not(.locked) .home-sky{color:var(--muted);opacity:.35}
 body:not(.locked) .time-brand-icon{background:var(--surface);color:var(--ink)}
 body:not(.locked) .home-session .session-label{color:var(--muted)}
 body:not(.locked) main .home-section-head button.section-link{padding:7px 10px;border-radius:10px;background:#ed9858;color:#292631;font-size:12px}
