@@ -1794,7 +1794,9 @@ function render() {
 
 	if (screen === "profile") {
 		html += heading("Your unofficial identity", "Profile.");
-		html += `<form id="profile"><label>Display name</label><input name="name" maxlength="30" required value="${esc(people[uid]?.name || me.name)}"><label>Avatar</label><select name="avatar">${avatars.map(a => `<option ${face(uid) === a ? "selected" : ""}>${a}</option>`).join("")}</select><label>Status</label><select name="status">${statuses.map(s => `<option ${people[uid]?.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select><button class="full">Save profile</button></form><h2>Notifications</h2>${list(
+		const currentStatus = people[uid]?.status || statuses[0];
+		const customStatus = !statuses.includes(currentStatus);
+		html += `<form id="profile"><label>Display name</label><input name="name" maxlength="30" required value="${esc(people[uid]?.name || me.name)}"><label>Avatar</label><select name="avatar">${avatars.map(a => `<option ${face(uid) === a ? "selected" : ""}>${a}</option>`).join("")}</select><label for="profile-status-mode">Status</label><select id="profile-status-mode" name="statusMode">${statuses.map(s => `<option value="${esc(s)}" ${currentStatus === s ? "selected" : ""}>${esc(s)}</option>`).join("")}<option value="__custom" ${customStatus ? "selected" : ""}>Tulis status sendiri…</option></select><div id="custom-status-fields" ${customStatus ? "" : "hidden"}><label for="profile-custom-status">Status buatan sendiri</label><input id="profile-custom-status" name="customStatus" maxlength="40" ${customStatus ? "required" : ""} value="${esc(customStatus ? currentStatus : "")}" placeholder="Contoh: lagi pengin ngobrol"></div><button class="full">Save profile</button></form><h2>Notifications</h2>${list(
 			defaultPrefs
 		)
 			.map(([k, v]) => btn(k + ": " + (prefs[k] ? "On" : "Off"), "togglePref", k, "secondary full"))
@@ -2148,7 +2150,10 @@ el.addEventListener("submit", e => {
 		});
 	} else if (e.target.id === "profile") {
 		act(async () => {
-			await set(R("profiles/" + uid), { name: f.name.trim(), avatar: f.avatar, status: f.status });
+			const status = f.statusMode === "__custom" ? String(f.customStatus || "").trim() : String(f.statusMode || "");
+			if (!status || status.length > 40 || (f.statusMode !== "__custom" && !statuses.includes(status)))
+				throw Error("Status harus diisi dan maksimal 40 karakter.");
+			await update(R("profiles/" + uid), { name: String(f.name || "").trim(), avatar: f.avatar, status });
 			notice = "Profile updated.";
 		});
 	} else if (e.target.id === "note") {
@@ -2195,6 +2200,17 @@ async function send(text, type = "nudge") {
 	screen = "people";
 }
 el.addEventListener("change", e => {
+	if (e.target.id === "profile-status-mode") {
+		const custom = e.target.value === "__custom";
+		const fields = el.querySelector("#custom-status-fields");
+		const input = el.querySelector("#profile-custom-status");
+		if (fields) fields.hidden = !custom;
+		if (input) {
+			input.required = custom;
+			if (custom) input.focus();
+		}
+		return;
+	}
 	if (e.target.id !== "chat-file") return;
 	const file = e.target.files?.[0];
 	e.target.value = "";

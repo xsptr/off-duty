@@ -72,3 +72,9 @@ Pemeriksaan lokal: `node tools/test-presence.mjs`, `node tools/test-core.mjs`, `
 
 Jika paket Presence Heartbeat sebelumnya sudah terbit, cukup ganti `assets/style.css` dan `index.html` dari paket ini. Tidak perlu menerbitkan Firebase Rules lagi. Versi stylesheet `20261228-2` pada `index.html` membuat ponsel mengambil CSS baru setelah GitHub Pages selesai terbit. Jika belum memasang paket Presence Heartbeat, ikuti langkah pembaruan presence di bawah menggunakan ZIP lengkap ini.
 
+# Kartu Home dan status custom (28 Desember 2026)
+
+Jika rilis Presence Kontras Malam sudah terpasang, ganti `index.html`, `assets/app.js`, dan `assets/style.css` dari ZIP ini di repository. Pertahankan `assets/config.js`. Tunggu GitHub Pages terbit dan refresh kedua perangkat; URL aset utama sudah memakai `v=20261228-3`. Firebase Rules tidak perlu diterbitkan lagi: `profiles/{uid}/status` sebelumnya sudah menerima teks hingga 40 karakter. Jika rilis Presence Heartbeat belum dipasang, terbitkan `database.rules.json` dari ZIP lengkap ini di Realtime Database Rules **sebelum** file aplikasi.
+
+Uji singkat: pada satu akun buka Profile, pilih **Tulis status sendiri…**, isi teks, simpan, lalu lihat status itu pada "The usual suspects" di akun lain tanpa refresh. Pilih kembali status bawaan dan simpan. Periksa kartu Home dan indikator pada tema pagi, siang, dan malam. Pemain yang belum refresh tetap dapat membaca teks status baru, tetapi tampilan pilihan status custom hanya tersedia setelah refresh.
+

@@ -228,6 +228,29 @@ nav.bottom-nav .nav-icon{position:relative;display:block;width:max-content;min-w
 nav.bottom-nav .nav-badge{position:absolute;top:-5px;left:calc(100% - 4px);display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;border:1px solid var(--chat-nav,var(--paper));border-radius:10px;background:#b83d38;color:#fff;font:700 10px/1 system-ui,sans-serif;white-space:nowrap}
 :root[data-time-theme="night"] body:not(.locked) .chat-bubble.mine .chat-meta small{color:#352e31;opacity:1}
 
+/* Home: one surface color for the player, ongoing session, and game cards. */
+body:not(.locked) main .home-person,
+:root[data-time-theme="night"] body:not(.locked) main .home-person{background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:none}
+body:not(.locked) main .home-person .muted,
+:root[data-time-theme="night"] body:not(.locked) main .home-person .muted{color:var(--muted)}
+body:not(.locked) main .home-person .presence-dot{color:var(--ink)}
+body:not(.locked) main .home-person .presence-dot.active{color:#287a45}
+:root[data-time-theme="night"] body:not(.locked) main .home-person .presence-dot.offline{color:#fff5e7}
+:root[data-time-theme="night"] body:not(.locked) main .home-person .presence-dot.background{color:#101820;text-shadow:1px 0 #c1c6d2,-1px 0 #c1c6d2,0 1px #c1c6d2,0 -1px #c1c6d2}
+:root[data-time-theme="night"] body:not(.locked) main .home-person .presence-dot.active{color:#8bd49d}
+body:not(.locked) .home-hero{background:var(--surface);color:var(--ink)}
+body:not(.locked) .home-hero .eyebrow{color:var(--muted)}
+body:not(.locked) .home-hero .home-intro{color:var(--muted)}
+body:not(.locked) .home-sky{color:var(--muted);opacity:.35}
+body:not(.locked) .time-brand-icon{background:var(--surface);color:var(--ink)}
+body:not(.locked) .home-session .session-label{color:var(--muted)}
+body:not(.locked) main .home-section-head button.section-link{padding:7px 10px;border-radius:10px;background:#ed9858;color:#292631;font-size:12px}
+body:not(.locked) main .home-person button.home-chat{background:#ed9858;color:#292631;border-color:#ed9858}
+body:not(.locked) main .home-session-actions button.home-cta{background:#ed9858;color:#292631}
+body:not(.locked) main nav.bottom-nav button.active:not(.secondary):not(.tile){color:#ed9858}
+:root[data-time-theme="morning"] body:not(.locked) main nav.bottom-nav button.active:not(.secondary):not(.tile),
+:root[data-time-theme="day"] body:not(.locked) main nav.bottom-nav button.active:not(.secondary):not(.tile){color:#9d492f}
+
 /* One reaction per player, contained inside the existing chat bubble. */
 .chat-reactions{display:flex;align-items:center;gap:4px;margin-top:6px}
 .chat-reaction{display:inline-grid;place-items:center;min-width:27px;height:24px;padding:1px 4px;border:1px solid var(--line);border-radius:14px;background:#ffffff24;font-size:14px;line-height:1}
