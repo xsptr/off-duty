@@ -68,3 +68,7 @@ Saat hanya satu perangkat yang sudah refresh, chat dan game tetap memakai jalur/
 
 Pemeriksaan lokal: `node tools/test-presence.mjs`, `node tools/test-core.mjs`, `node tools/test-chat-sticker-pin.mjs`, dan `node tools/test-typing-rules.mjs`. Pemeriksaan ini tidak menggantikan uji langsung Firebase Rules serta dua perangkat nyata.
 
+# Koreksi kartu malam (28 Desember 2026)
+
+Jika paket Presence Heartbeat sebelumnya sudah terbit, cukup ganti `assets/style.css` dan `index.html` dari paket ini. Tidak perlu menerbitkan Firebase Rules lagi. Versi stylesheet `20261228-2` pada `index.html` membuat ponsel mengambil CSS baru setelah GitHub Pages selesai terbit. Jika belum memasang paket Presence Heartbeat, ikuti langkah pembaruan presence di bawah menggunakan ZIP lengkap ini.
+
