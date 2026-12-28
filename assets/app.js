@@ -1,14 +1,41 @@
 import { calculate, outcome, roundGames, questionIndex, questionAt, taskList } from "./results.js?v=20261210-9";
 import { playableGames, gentleGames } from "./new-games.js?v=20261210-9";
 import { wheelCandidates, chooseWheel, wheelAngle } from "./game-wheel.js";
-import { greetingFor, themeFor } from "./greeting.js?v=20261215-2";
+import { greetingFor, themeFor } from "./greeting.js?v=20261215-3";
 import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.js?v=20261210-9";
-import { ladders, snakes, legacyPrompts, promptSquares, promptForBoard, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js?v=20261216-5";
+import {
+	ladders,
+	snakes,
+	legacyPrompts,
+	promptSquares,
+	promptForBoard,
+	initialBoard,
+	squares,
+	rolledBoard,
+	movedBoard,
+	answeredBoard
+} from "./snake.js?v=20261216-5";
 import { quickReactions, reactionOptions, nextReaction } from "./chat-reactions.js?v=20261222-1";
 import { presenceState } from "./presence.mjs?v=20261228-1";
 import { stickers, stickerById, stickerSvg } from "./stickers.js?v=20261222-1";
-import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-9";
-import { modesFor, poolFor, choosePool, questionCountForSession, selectionFieldsForSession, customData, customLabel } from "./questions.js?v=20261210-9";
+import {
+	addReceipt,
+	receipt,
+	counters,
+	publicSummary,
+	wibDay,
+	achievementLabels,
+	awardAuthor
+} from "./statistics.js?v=20261210-9";
+import {
+	modesFor,
+	poolFor,
+	choosePool,
+	questionCountForSession,
+	selectionFieldsForSession,
+	customData,
+	customLabel
+} from "./questions.js?v=20261210-9";
 import { firebaseConfig, avatars, statuses } from "./config.js";
 import { showSurprise, closeSurprise, surpriseIsOpen, safeCallLink } from "./surprise.js?v=20261215-3";
 import {
@@ -208,7 +235,17 @@ const unread = () => liveAlerts().filter(([k, a]) => !a.readAt).length;
 const unreadPeer = u => liveAlerts().filter(([k, a]) => a.type === "chat" && a.from === u && !a.readAt).length;
 const unreadChats = () => liveAlerts().filter(([, a]) => a.type === "chat" && !a.readAt).length;
 const unreadInbox = () => liveAlerts().filter(([, a]) => ["nudge", "note"].includes(a.type) && !a.readAt).length;
-const navSection = s => ({ chat: "people", nudge: "people", versus: "people", surpriseSend: "people", invite: "games", play: "games", questions: "profile", kotobaBank: "games" })[s] || s;
+const navSection = s =>
+	({
+		chat: "people",
+		nudge: "people",
+		versus: "people",
+		surpriseSend: "people",
+		invite: "games",
+		play: "games",
+		questions: "profile",
+		kotobaBank: "games"
+	})[s] || s;
 function relativeTime(timestamp) {
 	if (!Number.isFinite(Number(timestamp)) || Number(timestamp) <= 0) return "Waktu belum tersedia";
 	const seconds = Math.max(0, Math.floor((serverNow() - Number(timestamp)) / 1000));
@@ -218,15 +255,25 @@ function relativeTime(timestamp) {
 	const hours = Math.floor(minutes / 60);
 	if (hours < 24) return `${hours} jam lalu`;
 	const days = Math.floor(hours / 24);
-	return days < 7 ? `${days} hari lalu` : new Date(Number(timestamp)).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+	return days < 7
+		? `${days} hari lalu`
+		: new Date(Number(timestamp)).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
 }
 function updateRelativeTimes() {
-	for (const time of el.querySelectorAll("time[data-relative-at]")) time.textContent = relativeTime(Number(time.dataset.relativeAt));
+	for (const time of el.querySelectorAll("time[data-relative-at]"))
+		time.textContent = relativeTime(Number(time.dataset.relativeAt));
 }
 const notificationTitles = {
-	chat: "Pesan baru", nudge: "Sapaan kecil", note: "Catatan pribadi", invite: "Ajakan bermain",
-	rematch: "Main lagi?", accept: "Undangan diterima", turn: "Giliran bermain",
-	answered: "Jawaban masuk", result: "Hasil permainan", achievement: "Pencapaian baru"
+	chat: "Pesan baru",
+	nudge: "Sapaan kecil",
+	note: "Catatan pribadi",
+	invite: "Ajakan bermain",
+	rematch: "Main lagi?",
+	accept: "Undangan diterima",
+	turn: "Giliran bermain",
+	answered: "Jawaban masuk",
+	result: "Hasil permainan",
+	achievement: "Pencapaian baru"
 };
 function notificationCard(k, a) {
 	return `<article class="inbox-card ${a.readAt ? "" : "unread"}"><div class="inbox-card-head"><b>${esc(notificationTitles[a.type] || "Aktivitas baru")}</b><time data-relative-at="${Number(a.at) || 0}">${esc(relativeTime(a.at))}</time></div><p>${esc(a.from === uid ? "Aktivitasmu" : name(a.from))} · ${esc(alertText[a.type] || "Ada kabar baru.")}</p>${btn("Buka", "readAlert", k, "inbox-open")}</article>`;
@@ -247,7 +294,10 @@ function claimToast(k) {
 function refreshBell() {
 	let b = el.querySelector('[data-action="nav"][data-arg="notifications"]');
 	if (b) b.textContent = "🔔 " + unread();
-	for (const [section, count] of [["people", unreadChats()], ["inbox", unreadInbox()]]) {
+	for (const [section, count] of [
+		["people", unreadChats()],
+		["inbox", unreadInbox()]
+	]) {
 		const button = el.querySelector(`.bottom-nav [data-arg="${section}"]`);
 		if (!button) continue;
 		const icon = button.querySelector(".nav-icon");
@@ -263,7 +313,10 @@ function refreshBell() {
 			if (count) badge.textContent = count > 9 ? "9+" : String(count);
 			else badge.remove();
 		}
-		button.setAttribute("aria-label", `${section === "people" ? "People" : "Inbox"}${count ? `, ${count} ${section === "people" ? "pesan baru" : "nudge atau catatan baru"}` : ""}`);
+		button.setAttribute(
+			"aria-label",
+			`${section === "people" ? "People" : "Inbox"}${count ? `, ${count} ${section === "people" ? "pesan baru" : "nudge atau catatan baru"}` : ""}`
+		);
 	}
 }
 function alertUpdate(v) {
@@ -307,9 +360,12 @@ async function markInboxRead() {
 		if (!a.readAt && ["nudge", "note"].includes(a.type)) patch[k + "/readAt"] = serverTimestamp();
 	if (!Object.keys(patch).length) return;
 	markingInboxRead = true;
-	try { await update(R("notifications/" + uid), patch); }
-	catch {}
-	finally { markingInboxRead = false; }
+	try {
+		await update(R("notifications/" + uid), patch);
+	} catch {
+	} finally {
+		markingInboxRead = false;
+	}
 }
 async function readAlert(k) {
 	let a = alerts[k];
@@ -423,10 +479,11 @@ function resultView(id, s) {
 		);
 	let p = accepted(s),
 		w = Object.values(z.winners || {}),
-		title =
-			gentleGames.includes(s.type)
-				? (s.type === "story" ? "Cerita kalian selesai." : "Momen berdua selesai.")
-				: s.type === "choice"
+		title = gentleGames.includes(s.type)
+			? s.type === "story"
+				? "Cerita kalian selesai."
+				: "Momen berdua selesai."
+			: s.type === "choice"
 				? "Same braincell?"
 				: s.type === "vote"
 					? "The people have spoken."
@@ -438,7 +495,7 @@ function resultView(id, s) {
 								? "A draw."
 								: "Joint winners: " + w.map(name).join(", ");
 	let rank = [...p].sort((a, b) => (s.type === "vote" ? z.metrics[b] - z.metrics[a] : z.points[b] - z.points[a])),
-			hero = `<div class="hero result-hero ${w.includes(uid) && w.length === 1 ? "victory" : w.length === 1 ? "defeat" : "draw"}"><div class="eyebrow">Final results · ${esc(games[s.type].name)}</div><div class="result-icon">${w.length === 1 ? "🏆" : s.type === "choice" ? "💬" : s.type === "quest" ? "🧭" : "✨"}</div><h1>${esc(title)}</h1>${s.type === "choice" ? `<p>${z.matches}/${z.played} matching rounds · ${z.played ? Math.round((z.matches / z.played) * 100) : 0}% in sync</p>` : gentleGames.includes(s.type) ? `<p>${z.played} bagian${s.type === "story" ? " cerita" : " · " + z.matches + " jawaban dekat atau sama"}</p>` : ""}${gentleGames.includes(s.type) ? `<p>${p.map(u => esc(name(u))).join(" & ")}</p>` : rank.map(u => `<div class="result-row"><span>${esc(face(u))} ${esc(name(u))}${w.includes(u) ? " ★" : ""}</span><strong>${z.points[u]} pts</strong><small>${s.type === "rps" ? z.metrics[u] + " round wins" : s.type === "vote" ? z.metrics[u] + " votes" : s.type === "guess" || s.type === "trivia" || s.type === "kotoba" ? z.metrics[u] + " correct" : s.type === "bingo" ? z.metrics[u] + " lines" : s.type === "quest" ? z.metrics[u] + " missions" : ""}</small></div>`).join("")}</div>`;
+		hero = `<div class="hero result-hero ${w.includes(uid) && w.length === 1 ? "victory" : w.length === 1 ? "defeat" : "draw"}"><div class="eyebrow">Final results · ${esc(games[s.type].name)}</div><div class="result-icon">${w.length === 1 ? "🏆" : s.type === "choice" ? "💬" : s.type === "quest" ? "🧭" : "✨"}</div><h1>${esc(title)}</h1>${s.type === "choice" ? `<p>${z.matches}/${z.played} matching rounds · ${z.played ? Math.round((z.matches / z.played) * 100) : 0}% in sync</p>` : gentleGames.includes(s.type) ? `<p>${z.played} bagian${s.type === "story" ? " cerita" : " · " + z.matches + " jawaban dekat atau sama"}</p>` : ""}${gentleGames.includes(s.type) ? `<p>${p.map(u => esc(name(u))).join(" & ")}</p>` : rank.map(u => `<div class="result-row"><span>${esc(face(u))} ${esc(name(u))}${w.includes(u) ? " ★" : ""}</span><strong>${z.points[u]} pts</strong><small>${s.type === "rps" ? z.metrics[u] + " round wins" : s.type === "vote" ? z.metrics[u] + " votes" : s.type === "guess" || s.type === "trivia" || s.type === "kotoba" ? z.metrics[u] + " correct" : s.type === "bingo" ? z.metrics[u] + " lines" : s.type === "quest" ? z.metrics[u] + " missions" : ""}</small></div>`).join("")}</div>`;
 	if (["ttt", "connect"].includes(s.type)) {
 		let n = s.type === "ttt" ? 3 : 7,
 			b = boardState(s.moves, p, n, n === 3 ? 3 : 6, n === 3 ? 3 : 4);
@@ -446,12 +503,21 @@ function resultView(id, s) {
 			`<p>${b.turn} moves · final board</p><div class="board" style="grid-template-columns:repeat(${n},1fr)">${b.b.map(v => `<button disabled>${v ? (v === p[0] ? "✕" : "◯") : "·"}</button>`).join("")}</div>`
 		);
 	}
-	if (s.type === "snake" && s.board) hero += card(`<h3>Papan terakhir</h3><p>${esc(name(accepted(s)[0]))}: ${s.board.p0}/30 · ${esc(name(accepted(s)[1]))}: ${s.board.p1}/30</p><small>${s.board.turn} giliran selesai</small>`);
+	if (s.type === "snake" && s.board)
+		hero += card(
+			`<h3>Papan terakhir</h3><p>${esc(name(accepted(s)[0]))}: ${s.board.p0}/30 · ${esc(name(accepted(s)[1]))}: ${s.board.p1}/30</p><small>${s.board.turn} giliran selesai</small>`
+		);
 	let rows = list(z.breakdown)
 		.map(([r, b]) => {
 			let q = questionAt(s, +r);
 			return card(
-				`<b>${gentleGames.includes(s.type) ? "Bagian" : "Round"} ${Number(r) + 1}</b>${q && s.type !== "choice" && !(s.type === "story" && Number(r)) ? `<p>${esc(typeof q === "string" ? q : q[0])}</p>` : ""}<p>${p.map((u, i) => ({u, i})).filter(({u}) => s.type !== "story" || u === p[Number(r) % 2]).map(({u,i}) => esc(name(u)) + ": " + esc(roundLabel(s, +r, b.values[i]) ?? "—")).join(" · ")}</p>${s.type === "trivia" || s.type === "kotoba" ? `<small>Correct: ${esc(q?.[1]?.[q?.[2]])}${s.type === "kotoba" ? " · " + esc(q?.[3]) : ""}</small>` : ""}<small>${
+				`<b>${gentleGames.includes(s.type) ? "Bagian" : "Round"} ${Number(r) + 1}</b>${q && s.type !== "choice" && !(s.type === "story" && Number(r)) ? `<p>${esc(typeof q === "string" ? q : q[0])}</p>` : ""}<p>${p
+					.map((u, i) => ({ u, i }))
+					.filter(({ u }) => s.type !== "story" || u === p[Number(r) % 2])
+					.map(({ u, i }) => esc(name(u)) + ": " + esc(roundLabel(s, +r, b.values[i]) ?? "—"))
+					.join(
+						" · "
+					)}</p>${s.type === "trivia" || s.type === "kotoba" ? `<small>Correct: ${esc(q?.[1]?.[q?.[2]])}${s.type === "kotoba" ? " · " + esc(q?.[3]) : ""}</small>` : ""}<small>${
 					Object.values(b.winners || {})
 						.map(name)
 						.map(esc)
@@ -463,7 +529,7 @@ function resultView(id, s) {
 	return (
 		hero +
 		(p.length === 2
-				? versus(
+			? versus(
 					p.find(u => u !== uid),
 					s.type
 				)
@@ -526,13 +592,18 @@ async function selectQuestions(id, s, p) {
 		let picked = choosePool(pool, count, id).picked;
 		if (p.length === 2) {
 			const path = "questionUsage/" + [...p].sort().join("/") + "/kotoba";
-			const tx = await runTransaction(R(path), old => {
-				const choice = choosePool(pool, count, id, old || {});
-				return { used: choice.used, last: choice.picked.map(q => q.key), reservation: id };
-			}, { applyLocally: false });
+			const tx = await runTransaction(
+				R(path),
+				old => {
+					const choice = choosePool(pool, count, id, old || {});
+					return { used: choice.used, last: choice.picked.map(q => q.key), reservation: id };
+				},
+				{ applyLocally: false }
+			);
 			if (!tx.committed) throw Error("Kotoba tidak berhasil dipesan.");
 			picked = Object.values(tx.snapshot.val().last || {}).map(key => pool.find(q => q.key === key));
-			if (!picked.length || picked.length > count || picked.some(q => !q)) throw Error("Kotoba pilihan tidak tersedia.");
+			if (!picked.length || picked.length > count || picked.some(q => !q))
+				throw Error("Kotoba pilihan tidak tersedia.");
 		}
 		return kotobaFields(picked, pool, id, s.kotobaDirection || "meaning");
 	}
@@ -554,7 +625,8 @@ async function selectQuestions(id, s, p) {
 		if (!tx.committed) throw Error("Question reservation failed.");
 		let keys = Object.values(tx.snapshot.val().last || {});
 		pick = keys.map(k => pool.find(q => q.key === k)).filter(Boolean);
-		if (!pick.length || pick.length > count || pick.length !== keys.length) throw Error("Question reservation could not be verified.");
+		if (!pick.length || pick.length > count || pick.length !== keys.length)
+			throw Error("Question reservation could not be verified.");
 	}
 	return selectionFieldsForSession(s.type, pick, s.requestedRounds);
 }
@@ -568,7 +640,16 @@ function applyFields(obj, fields) {
 	return obj;
 }
 function questionSettings() {
-	if (chosenGame === "kotoba") return card(`<h3>Kotoba Kissa</h3><p>${kotobaPool(customKotoba, kotobaCategory).length} kotoba tersedia · tanpa kanji.</p><label>Materi</label><div class="options kotoba-categories">${Object.entries(kotobaCategories).map(([key,label]) => btn((kotobaCategory === key ? "✓ " : "") + label, "kotobaCategory", key)).join("")}</div><label>Arah tebakan</label><div class="options">${btn((kotobaDirection === "meaning" ? "✓ " : "") + "Tebak arti Indonesia", "kotobaDirection", "meaning")}${btn((kotobaDirection === "japanese" ? "✓ " : "") + "Tebak kata Jepang", "kotobaDirection", "japanese")}</div><p>Ronde: ${roundCount}</p><div class="options">${[5, 10, 15, 20].map(n => btn(String(n), "roundCount", n, roundCount === n ? "" : "secondary")).join("")}</div><p class="muted">Jika sisa kata belum cukup, sesi dipersingkat agar belum ada pengulangan.</p>${btn("Lihat / tambah kotoba", "nav", "kotobaBank", "secondary full")}`);
+	if (chosenGame === "kotoba")
+		return card(
+			`<h3>Kotoba Kissa</h3><p>${kotobaPool(customKotoba, kotobaCategory).length} kotoba tersedia · tanpa kanji.</p><label>Materi</label><div class="options kotoba-categories">${Object.entries(
+				kotobaCategories
+			)
+				.map(([key, label]) => btn((kotobaCategory === key ? "✓ " : "") + label, "kotobaCategory", key))
+				.join(
+					""
+				)}</div><label>Arah tebakan</label><div class="options">${btn((kotobaDirection === "meaning" ? "✓ " : "") + "Tebak arti Indonesia", "kotobaDirection", "meaning")}${btn((kotobaDirection === "japanese" ? "✓ " : "") + "Tebak kata Jepang", "kotobaDirection", "japanese")}</div><p>Ronde: ${roundCount}</p><div class="options">${[5, 10, 15, 20].map(n => btn(String(n), "roundCount", n, roundCount === n ? "" : "secondary")).join("")}</div><p class="muted">Jika sisa kata belum cukup, sesi dipersingkat agar belum ada pengulangan.</p>${btn("Lihat / tambah kotoba", "nav", "kotobaBank", "secondary full")}`
+		);
 	let ms = modesFor(chosenGame);
 	if (!ms.length) return "";
 	let n =
@@ -672,9 +753,11 @@ function applyTimeTheme() {
 }
 function homeSky(theme) {
 	const scenes = {
-		morning: '<circle cx="86" cy="51" r="22" fill="none" stroke="currentColor" stroke-width="4"/><path d="M86 12v12m0 54v12M47 51h12m54 0h12M58 23l9 9m38 38 9 9m0-56-9 9M67 70l-9 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M11 92h109" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+		morning:
+			'<circle cx="86" cy="51" r="22" fill="none" stroke="currentColor" stroke-width="4"/><path d="M86 12v12m0 54v12M47 51h12m54 0h12M58 23l9 9m38 38 9 9m0-56-9 9M67 70l-9 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M11 92h109" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
 		day: '<circle cx="86" cy="50" r="26" fill="none" stroke="currentColor" stroke-width="4"/><path d="M86 8v10m0 64v10M44 50h10m64 0h10M56 20l8 8m44 44 8 8m0-60-8 8M64 72l-8 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
-		night: '<path d="M94 12a37 37 0 1 0 29 58A43 43 0 0 1 94 12Z" fill="currentColor"/><path d="M24 12l3 9 9 3-9 3-3 9-3-9-9-3 9-3 3-9ZM45 57l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6ZM11 69l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5 1.5-5Z" fill="currentColor"/>'
+		night:
+			'<path d="M94 12a37 37 0 1 0 29 58A43 43 0 0 1 94 12Z" fill="currentColor"/><path d="M24 12l3 9 9 3-9 3-3 9-3-9-9-3 9-3 3-9ZM45 57l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6ZM11 69l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5 1.5-5Z" fill="currentColor"/>'
 	};
 	return `<svg class="home-sky" viewBox="0 0 132 110" aria-hidden="true" focusable="false">${scenes[theme]}</svg>`;
 }
@@ -686,7 +769,9 @@ function localDraft(key, value) {
 		if (value === undefined) return localStorage.getItem(key) || "";
 		if (value) localStorage.setItem(key, value);
 		else localStorage.removeItem(key);
-	} catch (_) { return ""; }
+	} catch (_) {
+		return "";
+	}
 }
 function clearAccountDrafts(account) {
 	try {
@@ -695,13 +780,20 @@ function clearAccountDrafts(account) {
 			const key = localStorage.key(i);
 			if (key?.startsWith(prefix)) localStorage.removeItem(key);
 		}
-	} catch (_) { /* Storage may be disabled. */ }
+	} catch (_) {
+		/* Storage may be disabled. */
+	}
 }
 const typingPath = (a, b) => "typing/" + [a, b].sort().join("/");
 function drawTyping() {
 	const indicator = (roomChatEl || el).querySelector("#chat-typing");
 	if (!indicator) return;
-	const active = connected && clockReady && Object.values(peerTyping).some(at => Number.isFinite(Number(at)) && Number(at) > serverNow() - 7000 && Number(at) <= serverNow() + 3000);
+	const active =
+		connected &&
+		clockReady &&
+		Object.values(peerTyping).some(
+			at => Number.isFinite(Number(at)) && Number(at) > serverNow() - 7000 && Number(at) <= serverNow() + 3000
+		);
 	indicator.hidden = !active;
 	if (active) indicator.setAttribute("aria-label", `${name(chatPeer)} sedang mengetik`);
 	else indicator.removeAttribute("aria-label");
@@ -718,11 +810,16 @@ function publishTyping() {
 	const now = Date.now();
 	if (now - lastTypingWrite < 2000) return;
 	lastTypingWrite = now;
-	set(typingRef, serverTimestamp()).catch(() => { lastTypingWrite = 0; });
+	set(typingRef, serverTimestamp()).catch(() => {
+		lastTypingWrite = 0;
+	});
 }
 function onChatTypingInput(field) {
 	if (field?.id !== "chat-input") return;
-	if (!field.value.trim()) { clearTyping(); return; }
+	if (!field.value.trim()) {
+		clearTyping();
+		return;
+	}
 	publishTyping();
 	clearTimeout(typingIdleTimer);
 	typingIdleTimer = setTimeout(clearTyping, 3000);
@@ -731,27 +828,43 @@ function armTyping() {
 	if (!typingRef || !connected) return;
 	const activeRef = typingRef;
 	typingReady = false;
-	onDisconnect(activeRef).remove().then(() => {
-		if (typingRef !== activeRef || !connected) return;
-		typingReady = true;
-		const draft = (roomChatEl || el).querySelector("#chat-input");
-		if (draft?.value.trim()) onChatTypingInput(draft);
-	}).catch(() => { if (typingRef === activeRef) typingReady = false; });
+	onDisconnect(activeRef)
+		.remove()
+		.then(() => {
+			if (typingRef !== activeRef || !connected) return;
+			typingReady = true;
+			const draft = (roomChatEl || el).querySelector("#chat-input");
+			if (draft?.value.trim()) onChatTypingInput(draft);
+		})
+		.catch(() => {
+			if (typingRef === activeRef) typingReady = false;
+		});
 }
 function subscribeTyping(peer) {
 	peerTyping = {};
-	typingOff = onValue(R(typingPath(uid, peer) + "/" + peer), snap => {
-		peerTyping = snap.val() || {};
-		if (connected && clockReady)
-			for (const [key, at] of Object.entries(peerTyping))
-				if (Number(at) < serverNow() - 30000) set(R(typingPath(uid, peer) + "/" + peer + "/" + key), null).catch(() => {});
-		drawTyping();
-	}, () => { peerTyping = {}; drawTyping(); });
+	typingOff = onValue(
+		R(typingPath(uid, peer) + "/" + peer),
+		snap => {
+			peerTyping = snap.val() || {};
+			if (connected && clockReady)
+				for (const [key, at] of Object.entries(peerTyping))
+					if (Number(at) < serverNow() - 30000)
+						set(R(typingPath(uid, peer) + "/" + peer + "/" + key), null).catch(() => {});
+			drawTyping();
+		},
+		() => {
+			peerTyping = {};
+			drawTyping();
+		}
+	);
 	typingRef = push(R(typingPath(uid, peer) + "/" + uid));
-	get(R(typingPath(uid, peer) + "/" + uid)).then(snap => {
-		for (const [key, at] of Object.entries(snap.val() || {}))
-			if (Number(at) < serverNow() - 30000) set(R(typingPath(uid, peer) + "/" + uid + "/" + key), null).catch(() => {});
-	}).catch(() => {});
+	get(R(typingPath(uid, peer) + "/" + uid))
+		.then(snap => {
+			for (const [key, at] of Object.entries(snap.val() || {}))
+				if (Number(at) < serverNow() - 30000)
+					set(R(typingPath(uid, peer) + "/" + uid + "/" + key), null).catch(() => {});
+		})
+		.catch(() => {});
 	clearInterval(typingDisplayTimer);
 	typingDisplayTimer = setInterval(drawTyping, 1000);
 	armTyping();
@@ -766,7 +879,12 @@ function closeChat() {
 	const oldTypingRef = typingRef;
 	const removed = clearTyping();
 	if (typingOff) typingOff();
-	if (oldTypingRef) removed.finally(() => onDisconnect(oldTypingRef).cancel().catch(() => {}));
+	if (oldTypingRef)
+		removed.finally(() =>
+			onDisconnect(oldTypingRef)
+				.cancel()
+				.catch(() => {})
+		);
 	clearInterval(typingDisplayTimer);
 	typingOff = null;
 	typingRef = null;
@@ -812,11 +930,18 @@ function subscribeChat(peer) {
 	chatPeer = peer;
 	chatDraft = localDraft(chatDraftKey(uid, peer));
 	subscribeTyping(peer);
-	chatPinOff = onValue(R(chatPinPath(uid, peer)), snap => {
-		chatPin = snap.val() || "";
-		if (chatLoaded) validateChatPin();
-		drawChat();
-	}, () => { chatPin = ""; drawChat(); });
+	chatPinOff = onValue(
+		R(chatPinPath(uid, peer)),
+		snap => {
+			chatPin = snap.val() || "";
+			if (chatLoaded) validateChatPin();
+			drawChat();
+		},
+		() => {
+			chatPin = "";
+			drawChat();
+		}
+	);
 	chatOff = onValue(
 		R(chatPath(uid, peer)),
 		snap => {
@@ -849,7 +974,9 @@ function chatComposer(room = false) {
 }
 function stickerPreview(message, size = "small") {
 	const sticker = stickerById(message?.stickerId);
-	return sticker ? `<span class="sticker-preview ${size}" aria-label="Stiker ${esc(sticker.label)}">${stickerSvg(sticker)}</span>` : "";
+	return sticker
+		? `<span class="sticker-preview ${size}" aria-label="Stiker ${esc(sticker.label)}">${stickerSvg(sticker)}</span>`
+		: "";
 }
 function chatMessageSummary(message) {
 	const sticker = stickerById(message?.stickerId);
@@ -862,41 +989,92 @@ function validateChatPin() {
 	set(R(chatPinPath(uid, chatPeer)), null).catch(() => {});
 }
 function drawStickerPanel() {
-	const root = roomChatEl || el, panel = root.querySelector("#sticker-panel");
+	const root = roomChatEl || el,
+		panel = root.querySelector("#sticker-panel");
 	if (!panel) return;
 	panel.hidden = !stickerPanelOpen;
 	const trigger = root.querySelector("[data-chat-sticker-toggle]");
 	if (trigger) trigger.setAttribute("aria-expanded", String(stickerPanelOpen));
 	if (!stickerPanelOpen) return;
-	panel.innerHTML = `<div class="sticker-panel-head"><b>Stiker kecil.</b><button type="button" class="chat-ui-control" data-chat-sticker-close aria-label="Tutup stiker">✕</button></div><div class="sticker-tabs">${["Kucing", "Panda", "Marmut"].map(pack => `<button type="button" class="chat-ui-control" data-sticker-tab="${pack}" aria-pressed="${stickerPack === pack}">${pack}</button>`).join("")}</div><div class="sticker-grid">${stickers.filter(s => s.pack === stickerPack).map(s => `<button type="button" class="chat-ui-control" data-sticker-id="${s.id}" aria-label="Kirim stiker ${esc(s.label)}">${stickerSvg(s)}<small>${esc(s.label)}</small></button>`).join("")}</div>`;
+	panel.innerHTML = `<div class="sticker-panel-head"><b>Stiker kecil.</b><button type="button" class="chat-ui-control" data-chat-sticker-close aria-label="Tutup stiker">✕</button></div><div class="sticker-tabs">${["Kucing", "Panda", "Marmut"].map(pack => `<button type="button" class="chat-ui-control" data-sticker-tab="${pack}" aria-pressed="${stickerPack === pack}">${pack}</button>`).join("")}</div><div class="sticker-grid">${stickers
+		.filter(s => s.pack === stickerPack)
+		.map(
+			s =>
+				`<button type="button" class="chat-ui-control" data-sticker-id="${s.id}" aria-label="Kirim stiker ${esc(s.label)}">${stickerSvg(s)}<small>${esc(s.label)}</small></button>`
+		)
+		.join("")}</div>`;
 }
 function handleStickerClick(target) {
-	if (target.closest("[data-chat-sticker-toggle]")) { stickerPanelOpen = !stickerPanelOpen; drawStickerPanel(); return true; }
-	if (target.closest("[data-chat-sticker-close]")) { stickerPanelOpen = false; drawStickerPanel(); return true; }
+	if (target.closest("[data-chat-sticker-toggle]")) {
+		stickerPanelOpen = !stickerPanelOpen;
+		drawStickerPanel();
+		return true;
+	}
+	if (target.closest("[data-chat-sticker-close]")) {
+		stickerPanelOpen = false;
+		drawStickerPanel();
+		return true;
+	}
 	const tab = target.closest("[data-sticker-tab]");
-	if (tab) { stickerPack = tab.dataset.stickerTab; drawStickerPanel(); return true; }
+	if (tab) {
+		stickerPack = tab.dataset.stickerTab;
+		drawStickerPanel();
+		return true;
+	}
 	const choice = target.closest("[data-sticker-id]");
-	if (choice) { sendSticker(choice.dataset.stickerId); return true; }
+	if (choice) {
+		sendSticker(choice.dataset.stickerId);
+		return true;
+	}
 	return false;
 }
 async function sendSticker(id) {
 	if (!stickerById(id) || !chatPeer || !connected || chatClearing || chatStickerBusy) return;
-	const self = uid, peer = chatPeer, replyKey = chatReplyKey;
+	const self = uid,
+		peer = chatPeer,
+		replyKey = chatReplyKey;
 	if (replyKey && (!chatMessages[replyKey] || chatMessages[replyKey].at <= serverNow() - CHAT_TTL)) {
-		chatReplyKey = ""; chatError = "Pesan yang dibalas sudah tidak tersedia."; drawChat(); return;
+		chatReplyKey = "";
+		chatError = "Pesan yang dibalas sudah tidak tersedia.";
+		drawChat();
+		return;
 	}
 	chatStickerBusy = true;
 	try {
 		const key = push(R(chatPath(self, peer))).key;
-		const patch = { [`${chatPath(self, peer)}/${key}`]: { from: self, text: "🎨 Stiker", stickerId: id, at: serverTimestamp(), ...(replyKey ? { replyTo: replyKey } : {}) } };
+		const patch = {
+			[`${chatPath(self, peer)}/${key}`]: {
+				from: self,
+				text: "🎨 Stiker",
+				stickerId: id,
+				at: serverTimestamp(),
+				...(replyKey ? { replyTo: replyKey } : {})
+			}
+		};
 		alertPatch(peer, "chat", key, patch);
 		await update(R(), patch);
-		if (chatPeer === peer) { chatReplyKey = ""; stickerPanelOpen = false; chatError = ""; drawChat(); drawStickerPanel(); }
-	} catch (e) { if (chatPeer === peer) { chatError = "Stiker gagal dikirim. Coba lagi."; drawChat(); } }
-	finally { chatStickerBusy = false; }
+		if (chatPeer === peer) {
+			chatReplyKey = "";
+			stickerPanelOpen = false;
+			chatError = "";
+			drawChat();
+			drawStickerPanel();
+		}
+	} catch (e) {
+		if (chatPeer === peer) {
+			chatError = "Stiker gagal dikirim. Coba lagi.";
+			drawChat();
+		}
+	} finally {
+		chatStickerBusy = false;
+	}
 }
 function chatImageValid(value) {
-	return typeof value === "string" && value.length <= CHAT_IMAGE_MAX && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+	return (
+		typeof value === "string" &&
+		value.length <= CHAT_IMAGE_MAX &&
+		/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+	);
 }
 function closeChatPhoto() {
 	if (!chatPhotoOverlay) return;
@@ -905,7 +1083,9 @@ function closeChatPhoto() {
 	chatPhotoOverlay = null;
 	document.body.classList.remove("chat-photo-open");
 	if (chatPhotoUnderlay) chatPhotoUnderlay.inert = chatPhotoUnderlayWasInert;
-	const focusTarget = chatPhotoTrigger?.isConnected ? chatPhotoTrigger : [...(roomChatEl || el).querySelectorAll("[data-chat-photo]")].find(button => button.dataset.chatPhoto === key);
+	const focusTarget = chatPhotoTrigger?.isConnected
+		? chatPhotoTrigger
+		: [...(roomChatEl || el).querySelectorAll("[data-chat-photo]")].find(button => button.dataset.chatPhoto === key);
 	chatPhotoUnderlay = null;
 	chatPhotoUnderlayWasInert = false;
 	chatPhotoMessageKey = "";
@@ -925,10 +1105,19 @@ function openChatPhoto(button) {
 	const overlay = document.createElement("div");
 	overlay.className = "chat-photo-overlay";
 	overlay.innerHTML = `<div class="chat-photo-backdrop" data-photo-close></div><section class="chat-photo-dialog" role="dialog" aria-modal="true" aria-label="Pratinjau foto dari ${esc(name(message.from))}"><button type="button" class="chat-photo-close" data-photo-close aria-label="Tutup pratinjau foto">✕</button><img src="${esc(message.image)}" alt="Foto dari ${esc(name(message.from))}"></section>`;
-	overlay.addEventListener("click", e => { if (e.target.closest("[data-photo-close]")) closeChatPhoto(); });
+	overlay.addEventListener("click", e => {
+		if (e.target.closest("[data-photo-close]")) closeChatPhoto();
+	});
 	overlay.addEventListener("keydown", e => {
-		if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeChatPhoto(); }
-		if (e.key === "Tab") { e.preventDefault(); overlay.querySelector(".chat-photo-close")?.focus(); }
+		if (e.key === "Escape") {
+			e.preventDefault();
+			e.stopPropagation();
+			closeChatPhoto();
+		}
+		if (e.key === "Tab") {
+			e.preventDefault();
+			overlay.querySelector(".chat-photo-close")?.focus();
+		}
 	});
 	chatPhotoOverlay = overlay;
 	document.body.append(overlay);
@@ -939,9 +1128,13 @@ function refreshChatImagePreview() {
 	const root = roomChatEl || el;
 	const preview = root.querySelector("#chat-image-preview");
 	if (!preview) return;
-	preview.innerHTML = chatImageBusy ? '<p class="muted">Memproses foto…</p>' :
-		chatImageError ? `<p class="error">${esc(chatImageError)}</p>` :
-		chatImageDraft ? `<div class="chat-image-draft"><img src="${esc(chatImageDraft)}" alt="Foto siap dikirim"><button type="button" data-chat-remove aria-label="Hapus lampiran foto">✕</button></div>` : "";
+	preview.innerHTML = chatImageBusy
+		? '<p class="muted">Memproses foto…</p>'
+		: chatImageError
+			? `<p class="error">${esc(chatImageError)}</p>`
+			: chatImageDraft
+				? `<div class="chat-image-draft"><img src="${esc(chatImageDraft)}" alt="Foto siap dikirim"><button type="button" data-chat-remove aria-label="Hapus lampiran foto">✕</button></div>`
+				: "";
 	const send = root.querySelector("[data-chat-send]");
 	if (send) send.disabled = chatImageBusy;
 }
@@ -951,7 +1144,14 @@ function resizeChatInput(field) {
 	field.style.height = Math.min(field.scrollHeight, 132) + "px";
 }
 async function compressChatImage(file) {
-	if (!file || !(/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) || (!file.type && /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name))) || file.size > 12 * 1024 * 1024)
+	if (
+		!file ||
+		!(
+			/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) ||
+			(!file.type && /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name))
+		) ||
+		file.size > 12 * 1024 * 1024
+	)
 		throw new Error("Pilih foto JPEG, PNG, WebP, atau HEIC maksimal 12 MB.");
 	const url = URL.createObjectURL(file);
 	const img = new Image();
@@ -963,7 +1163,8 @@ async function compressChatImage(file) {
 		});
 		if (!img.naturalWidth || !img.naturalHeight) throw new Error("Foto tidak valid.");
 		let scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
-		const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
+		const canvas = document.createElement("canvas"),
+			context = canvas.getContext("2d");
 		if (!context) throw new Error("Browser tidak dapat memproses foto.");
 		for (let attempt = 0; attempt < 9; attempt++) {
 			canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
@@ -991,7 +1192,8 @@ async function compressChatImage(file) {
 }
 async function attachChatImage(file) {
 	if (chatImageBusy || !file) return;
-	const request = ++chatImageRequest, peer = chatPeer;
+	const request = ++chatImageRequest,
+		peer = chatPeer;
 	chatImageBusy = true;
 	chatImageDraft = "";
 	chatImageError = "";
@@ -1010,7 +1212,15 @@ async function attachChatImage(file) {
 }
 function openRoomChat(peer) {
 	const s = sessions[gameId];
-	if (screen !== "play" || !s || expired(s) || accepted(s).length !== 2 || !accepted(s).includes(uid) || !accepted(s).includes(peer)) return;
+	if (
+		screen !== "play" ||
+		!s ||
+		expired(s) ||
+		accepted(s).length !== 2 ||
+		!accepted(s).includes(uid) ||
+		!accepted(s).includes(peer)
+	)
+		return;
 	subscribeChat(peer);
 	roomChatEl = document.createElement("div");
 	roomChatEl.className = "room-chat-overlay";
@@ -1020,13 +1230,34 @@ function openRoomChat(peer) {
 	el.inert = true;
 	roomChatEl.addEventListener("click", e => {
 		if (handleStickerClick(e.target)) return;
-		if (e.target.closest("[data-chat-send]")) { sendChat(roomChatEl.querySelector("#chat-form")); return; }
-		if (e.target.closest("[data-chat-remove]")) { chatImageRequest++; chatImageDraft = ""; chatImageError = ""; chatImageBusy = false; refreshChatImagePreview(); return; }
+		if (e.target.closest("[data-chat-send]")) {
+			sendChat(roomChatEl.querySelector("#chat-form"));
+			return;
+		}
+		if (e.target.closest("[data-chat-remove]")) {
+			chatImageRequest++;
+			chatImageDraft = "";
+			chatImageError = "";
+			chatImageBusy = false;
+			refreshChatImagePreview();
+			return;
+		}
 		const photo = e.target.closest("[data-chat-photo]");
-		if (photo) { openChatPhoto(photo); return; }
+		if (photo) {
+			openChatPhoto(photo);
+			return;
+		}
 		const local = e.target.closest("[data-room-action]");
-		if (local?.dataset.roomAction === "close") { closeChat(); render(); return; }
-		if (local?.dataset.roomAction === "full") { const to = chatPeer; openChat(to); return; }
+		if (local?.dataset.roomAction === "close") {
+			closeChat();
+			render();
+			return;
+		}
+		if (local?.dataset.roomAction === "full") {
+			const to = chatPeer;
+			openChat(to);
+			return;
+		}
 		const action = e.target.closest("[data-action]");
 		if (action) handleChatAction(action.dataset.action, action.dataset.arg);
 	});
@@ -1040,9 +1271,16 @@ function openRoomChat(peer) {
 		e.target.value = "";
 		attachChatImage(file);
 	});
-	roomChatEl.addEventListener("input", e => { resizeChatInput(e.target); onChatTypingInput(e.target); saveChatDraft(e.target); });
+	roomChatEl.addEventListener("input", e => {
+		resizeChatInput(e.target);
+		onChatTypingInput(e.target);
+		saveChatDraft(e.target);
+	});
 	roomChatEl.addEventListener("keydown", e => {
-		if (e.key === "Escape") { closeChat(); render(); }
+		if (e.key === "Escape") {
+			closeChat();
+			render();
+		}
 	});
 	window.visualViewport?.addEventListener("resize", positionRoomChat);
 	window.visualViewport?.addEventListener("scroll", positionRoomChat);
@@ -1067,27 +1305,54 @@ function drawChat() {
 	if (chatPhotoOverlay && !visible[chatPhotoMessageKey]) closeChatPhoto();
 	if (chatReplyKey && !visible[chatReplyKey]) chatReplyKey = "";
 	if (chatReactionKey && !visible[chatReactionKey]) chatReactionKey = "";
-	const pinBar = root.querySelector("#chat-pin-bar"), pinned = visible[chatPin];
-	if (pinBar) pinBar.innerHTML = pinned ? `<div class="chat-pin-bar"><button type="button" class="chat-pin-jump chat-ui-control" data-action="jumpReply" data-arg="${esc(chatPin)}" aria-label="Buka pesan yang disematkan">${chatPinIcon} ${stickerPreview(pinned)}<span><b>${esc(name(pinned.from))} · ${new Date(pinned.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</b><small>${esc(chatMessageSummary(pinned))}</small></span></button><button type="button" class="chat-unpin-button chat-ui-control" data-action="pinChat" data-arg="${esc(chatPin)}" aria-label="Lepas sematan">✕</button></div>` : "";
+	const pinBar = root.querySelector("#chat-pin-bar"),
+		pinned = visible[chatPin];
+	if (pinBar)
+		pinBar.innerHTML = pinned
+			? `<div class="chat-pin-bar"><button type="button" class="chat-pin-jump chat-ui-control" data-action="jumpReply" data-arg="${esc(chatPin)}" aria-label="Buka pesan yang disematkan">${chatPinIcon} ${stickerPreview(pinned)}<span><b>${esc(name(pinned.from))} · ${new Date(pinned.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</b><small>${esc(chatMessageSummary(pinned))}</small></span></button><button type="button" class="chat-unpin-button chat-ui-control" data-action="pinChat" data-arg="${esc(chatPin)}" aria-label="Lepas sematan">✕</button></div>`
+			: "";
 	let replyBar = root.querySelector("#chat-reply-bar");
-	if (replyBar) replyBar.innerHTML = chatReplyKey
-		? `<div class="chat-reply-selection">${stickerPreview(visible[chatReplyKey])}<div><b>Balas ${esc(name(visible[chatReplyKey].from))}</b><small>${esc(chatMessageSummary(visible[chatReplyKey]))}</small></div>${btn("✕", "cancelReply", "", "secondary")}</div>`
-		: "";
-	pane.innerHTML = (chatError ? `<p class="error">${esc(chatError)}</p>` : "") +
+	if (replyBar)
+		replyBar.innerHTML = chatReplyKey
+			? `<div class="chat-reply-selection">${stickerPreview(visible[chatReplyKey])}<div><b>Balas ${esc(name(visible[chatReplyKey].from))}</b><small>${esc(chatMessageSummary(visible[chatReplyKey]))}</small></div>${btn("✕", "cancelReply", "", "secondary")}</div>`
+			: "";
+	pane.innerHTML =
+		(chatError ? `<p class="error">${esc(chatError)}</p>` : "") +
 		(rows.length
 			? rows
-					.map(
-						([k, m]) => {
-							let original = m.replyTo ? visible[m.replyTo] : null;
-							const sticker = stickerById(m.stickerId);
-							const photo = chatImageValid(m.image) ? `<button type="button" class="chat-photo-trigger" data-chat-photo="${esc(k)}" aria-label="Lihat foto dari ${esc(name(m.from))}"><img class="chat-photo" src="${esc(m.image)}" alt="" loading="lazy"></button>` : "";
-							const messageText = sticker ? `<div class="chat-sticker" aria-label="Stiker ${esc(sticker.label)}">${stickerSvg(sticker)}</div>` : m.image && m.text === "📷 Foto" ? "" : `<div class="chat-message-text">${esc(m.text)}</div>`;
-							const reactions = Object.entries(m.reactions || {}).filter(([u, emoji]) => (u === uid || u === chatPeer) && reactionOptions.includes(emoji));
-							const badges = reactions.length ? `<div class="chat-reactions">${reactions.map(([u, emoji]) => `<span class="chat-reaction ${u === uid ? "own" : ""}" title="${esc(name(u))}: ${emoji}" aria-label="${esc(name(u))} bereaksi ${emoji}">${emoji}</span>`).join("")}</div>` : "";
-							const picker = chatReactionKey === k ? `<div class="chat-reaction-picker" role="group" aria-label="Pilih reaksi untuk pesan">${quickReactions.map((emoji, i) => `<button type="button" class="chat-reaction-choice" data-action="chatReact" data-arg="${esc(k)}:${i}" aria-label="${m.reactions?.[uid] === emoji ? "Hapus" : "Pilih"} reaksi ${emoji}" aria-pressed="${m.reactions?.[uid] === emoji}" ${chatReactionBusy ? "disabled" : ""}>${emoji}</button>`).join("")}<button type="button" class="chat-reaction-more chat-ui-control" data-action="moreReactions" aria-expanded="${reactionExpanded}">＋</button>${reactionExpanded ? `<div class="chat-emoji-bank">${reactionOptions.slice(quickReactions.length).map((emoji, i) => `<button type="button" class="chat-reaction-choice" data-action="chatReact" data-arg="${esc(k)}:${i + quickReactions.length}" aria-label="${m.reactions?.[uid] === emoji ? "Hapus" : "Pilih"} reaksi ${emoji}" aria-pressed="${m.reactions?.[uid] === emoji}" ${chatReactionBusy ? "disabled" : ""}>${emoji}</button>`).join("")}</div>` : ""}</div>` : "";
-							return `<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}" id="chat-msg-${esc(k)}">${m.replyTo ? `<button type="button" class="chat-quote" ${original ? `data-action="jumpReply" data-arg="${esc(m.replyTo)}"` : "disabled"}>${original ? stickerPreview(original) : ""}<b>${original ? esc(name(original.from)) : "Pesan sebelumnya"}</b><span>${original ? esc(chatMessageSummary(original)) : "Pesan sebelumnya sudah tidak tersedia"}</span></button>` : ""}${photo}${messageText}${badges}<div class="chat-meta"><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>${btn("☺", "reactMenu", k, "chat-react-button")}${btn("Balas", "replyChat", k, "chat-reply-button")}<button type="button" class="chat-pin-button chat-ui-control" data-action="pinChat" data-arg="${esc(k)}" aria-label="${chatPin === k ? "Lepas sematan" : "Sematkan pesan"}" aria-pressed="${chatPin === k}">${chatPinIcon}</button></div>${picker}</div>`;
-						}
-					)
+					.map(([k, m]) => {
+						let original = m.replyTo ? visible[m.replyTo] : null;
+						const sticker = stickerById(m.stickerId);
+						const photo = chatImageValid(m.image)
+							? `<button type="button" class="chat-photo-trigger" data-chat-photo="${esc(k)}" aria-label="Lihat foto dari ${esc(name(m.from))}"><img class="chat-photo" src="${esc(m.image)}" alt="" loading="lazy"></button>`
+							: "";
+						const messageText = sticker
+							? `<div class="chat-sticker" aria-label="Stiker ${esc(sticker.label)}">${stickerSvg(sticker)}</div>`
+							: m.image && m.text === "📷 Foto"
+								? ""
+								: `<div class="chat-message-text">${esc(m.text)}</div>`;
+						const reactions = Object.entries(m.reactions || {}).filter(
+							([u, emoji]) => (u === uid || u === chatPeer) && reactionOptions.includes(emoji)
+						);
+						const badges = reactions.length
+							? `<div class="chat-reactions">${reactions.map(([u, emoji]) => `<span class="chat-reaction ${u === uid ? "own" : ""}" title="${esc(name(u))}: ${emoji}" aria-label="${esc(name(u))} bereaksi ${emoji}">${emoji}</span>`).join("")}</div>`
+							: "";
+						const picker =
+							chatReactionKey === k
+								? `<div class="chat-reaction-picker" role="group" aria-label="Pilih reaksi untuk pesan">${quickReactions.map((emoji, i) => `<button type="button" class="chat-reaction-choice" data-action="chatReact" data-arg="${esc(k)}:${i}" aria-label="${m.reactions?.[uid] === emoji ? "Hapus" : "Pilih"} reaksi ${emoji}" aria-pressed="${m.reactions?.[uid] === emoji}" ${chatReactionBusy ? "disabled" : ""}>${emoji}</button>`).join("")}<button type="button" class="chat-reaction-more chat-ui-control" data-action="moreReactions" aria-expanded="${reactionExpanded}">＋</button>${
+										reactionExpanded
+											? `<div class="chat-emoji-bank">${reactionOptions
+													.slice(quickReactions.length)
+													.map(
+														(emoji, i) =>
+															`<button type="button" class="chat-reaction-choice" data-action="chatReact" data-arg="${esc(k)}:${i + quickReactions.length}" aria-label="${m.reactions?.[uid] === emoji ? "Hapus" : "Pilih"} reaksi ${emoji}" aria-pressed="${m.reactions?.[uid] === emoji}" ${chatReactionBusy ? "disabled" : ""}>${emoji}</button>`
+													)
+													.join("")}</div>`
+											: ""
+									}</div>`
+								: "";
+						return `<div class="chat-bubble ${m.from === uid ? "mine" : "theirs"}" id="chat-msg-${esc(k)}">${m.replyTo ? `<button type="button" class="chat-quote" ${original ? `data-action="jumpReply" data-arg="${esc(m.replyTo)}"` : "disabled"}>${original ? stickerPreview(original) : ""}<b>${original ? esc(name(original.from)) : "Pesan sebelumnya"}</b><span>${original ? esc(chatMessageSummary(original)) : "Pesan sebelumnya sudah tidak tersedia"}</span></button>` : ""}${photo}${messageText}${badges}<div class="chat-meta"><small>${new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>${btn("☺", "reactMenu", k, "chat-react-button")}${btn("Balas", "replyChat", k, "chat-reply-button")}<button type="button" class="chat-pin-button chat-ui-control" data-action="pinChat" data-arg="${esc(k)}" aria-label="${chatPin === k ? "Lepas sematan" : "Sematkan pesan"}" aria-pressed="${chatPin === k}">${chatPinIcon}</button></div>${picker}</div>`;
+					})
 					.join("")
 			: '<p class="muted center">No recent messages. Say something unnecessary.</p>');
 	if (nearBottom) pane.scrollTop = pane.scrollHeight;
@@ -1096,11 +1361,24 @@ function drawChat() {
 function handleChatAction(action, key) {
 	if (action === "pinChat") {
 		const message = chatMessages[key];
-		if (!connected || !chatPeer || !clockReady || (chatPin !== key && (!message || message.at <= serverNow() - CHAT_TTL))) return true;
-		set(R(chatPinPath(uid, chatPeer)), chatPin === key ? null : key).catch(() => { chatError = "Sematan gagal disimpan."; drawChat(); });
+		if (
+			!connected ||
+			!chatPeer ||
+			!clockReady ||
+			(chatPin !== key && (!message || message.at <= serverNow() - CHAT_TTL))
+		)
+			return true;
+		set(R(chatPinPath(uid, chatPeer)), chatPin === key ? null : key).catch(() => {
+			chatError = "Sematan gagal disimpan.";
+			drawChat();
+		});
 		return true;
 	}
-	if (action === "moreReactions") { reactionExpanded = !reactionExpanded; drawChat(); return true; }
+	if (action === "moreReactions") {
+		reactionExpanded = !reactionExpanded;
+		drawChat();
+		return true;
+	}
 	if (action === "reactMenu") {
 		if (!chatMessages[key] || chatMessages[key].at <= serverNow() - CHAT_TTL) return true;
 		chatReactionKey = chatReactionKey === key ? "" : key;
@@ -1116,17 +1394,29 @@ function handleChatAction(action, key) {
 		return true;
 	}
 	if (action === "replyChat") {
-		if (!chatMessages[key] || chatMessages[key].at <= serverNow() - CHAT_TTL) { chatError = "Pesan sudah tidak tersedia."; drawChat(); return true; }
+		if (!chatMessages[key] || chatMessages[key].at <= serverNow() - CHAT_TTL) {
+			chatError = "Pesan sudah tidak tersedia.";
+			drawChat();
+			return true;
+		}
 		chatReplyKey = key;
 		chatError = "";
 		drawChat();
 		(roomChatEl || el).querySelector("#chat-input")?.focus();
 		return true;
 	}
-	if (action === "cancelReply") { chatReplyKey = ""; drawChat(); return true; }
+	if (action === "cancelReply") {
+		chatReplyKey = "";
+		drawChat();
+		return true;
+	}
 	if (action === "jumpReply") {
 		let target = (roomChatEl || el).querySelector(`#chat-msg-${CSS.escape(key)}`);
-		if (target) { target.scrollIntoView({ behavior: "smooth", block: "center" }); target.classList.add("chat-target"); setTimeout(() => target.classList.remove("chat-target"), 1300); }
+		if (target) {
+			target.scrollIntoView({ behavior: "smooth", block: "center" });
+			target.classList.add("chat-target");
+			setTimeout(() => target.classList.remove("chat-target"), 1300);
+		}
 		return true;
 	}
 	return false;
@@ -1137,8 +1427,19 @@ function saveChatDraft(field) {
 	localDraft(chatDraftKey(uid, chatPeer), chatDraft);
 }
 async function setChatReaction(key, emoji) {
-	const self = uid, peer = chatPeer, message = chatMessages[key];
-	if (chatReactionBusy || !self || !peer || !connected || !clockReady || !message || message.at <= serverNow() - CHAT_TTL) return;
+	const self = uid,
+		peer = chatPeer,
+		message = chatMessages[key];
+	if (
+		chatReactionBusy ||
+		!self ||
+		!peer ||
+		!connected ||
+		!clockReady ||
+		!message ||
+		message.at <= serverNow() - CHAT_TTL
+	)
+		return;
 	chatReactionBusy = true;
 	try {
 		await set(R(`${chatPath(self, peer)}/${key}/reactions/${self}`), nextReaction(message.reactions?.[self], emoji));
@@ -1165,7 +1466,8 @@ async function cleanChats() {
 				patch[m.key] = null;
 			});
 			if (Object.keys(patch).length && uid === self) await update(R(path), patch);
-			const pinRef = R(chatPinPath(self, peer)), pin = (await get(pinRef)).val();
+			const pinRef = R(chatPinPath(self, peer)),
+				pin = (await get(pinRef)).val();
 			if (pin && uid === self) {
 				const pinned = (await get(R(`${path}/${pin}`))).val();
 				if (!pinned || pinned.at <= serverNow() - CHAT_TTL) await set(pinRef, null);
@@ -1196,14 +1498,26 @@ async function sendChat(form) {
 	button.disabled = true;
 	try {
 		let key = push(R(chatPath(self, peer))).key,
-			patch = { [chatPath(self, peer) + "/" + key]: { from: self, text: text || "📷 Foto", at: serverTimestamp(), ...(image ? { image } : {}), ...(replyKey ? { replyTo: replyKey } : {}) } };
+			patch = {
+				[chatPath(self, peer) + "/" + key]: {
+					from: self,
+					text: text || "📷 Foto",
+					at: serverTimestamp(),
+					...(image ? { image } : {}),
+					...(replyKey ? { replyTo: replyKey } : {})
+				}
+			};
 		alertPatch(peer, "chat", key, patch);
 		await update(R(), patch);
 		if (field.value.trim() === text) field.value = "";
 		saveChatDraft(field);
 		if (!field.value.trim()) clearTyping();
 		resizeChatInput(field);
-		if (chatPeer === peer && chatImageDraft === image) { chatImageDraft = ""; chatImageError = ""; refreshChatImagePreview(); }
+		if (chatPeer === peer && chatImageDraft === image) {
+			chatImageDraft = "";
+			chatImageError = "";
+			refreshChatImagePreview();
+		}
 		if (chatPeer === peer && chatReplyKey === replyKey) chatReplyKey = "";
 		chatError = "";
 		drawChat();
@@ -1230,7 +1544,8 @@ async function clearChat() {
 	if (button) button.disabled = true;
 	try {
 		const path = R(chatPath(self, peer));
-		if ((await get(path)).exists()) await update(R(), { [chatPath(self, peer)]: null, [chatPinPath(self, peer)]: null });
+		if ((await get(path)).exists())
+			await update(R(), { [chatPath(self, peer)]: null, [chatPinPath(self, peer)]: null });
 		else if (chatPin) await set(R(chatPinPath(self, peer)), null);
 		localDraft(chatDraftKey(self, peer), "");
 		if (uid === self && chatPeer === peer) {
@@ -1324,8 +1639,9 @@ const stop = () => {
 };
 function writePresence() {
 	if (!uid || !connected || !presenceReady || !connectionRef) return Promise.resolve();
-	return set(connectionRef, { state: document.hidden ? "background" : "active", updatedAt: serverTimestamp() })
-		.catch(e => console.warn("Presence update:", e.code || e.message));
+	return set(connectionRef, { state: document.hidden ? "background" : "active", updatedAt: serverTimestamp() }).catch(
+		e => console.warn("Presence update:", e.code || e.message)
+	);
 }
 function refreshPresenceIndicators() {
 	for (const indicator of document.querySelectorAll(".presence-dot[data-presence-user]"))
@@ -1336,8 +1652,11 @@ async function removeOwnPresence() {
 	if (!ownRef) return;
 	connectionRef = null;
 	presenceReady = false;
-	try { await set(ownRef, null); }
-	catch (e) { console.warn("Presence cleanup:", e.code || e.message); }
+	try {
+		await set(ownRef, null);
+	} catch (e) {
+		console.warn("Presence cleanup:", e.code || e.message);
+	}
 }
 function fail(e) {
 	error =
@@ -1372,12 +1691,18 @@ async function tryOpenSurprise() {
 		.sort((a, b) => (a[1].sentAt || 0) - (b[1].sentAt || 0));
 	if (!pending.length) return;
 	specialClaiming = true;
-	const self = uid, [key] = pending[0], path = R("specialInvites/" + self + "/" + key);
+	const self = uid,
+		[key] = pending[0],
+		path = R("specialInvites/" + self + "/" + key);
 	try {
-		const claim = await runTransaction(path, old => {
-			if (!old || old.openedAt) return;
-			return { ...old, openedAt: serverNow() };
-		}, { applyLocally: false });
+		const claim = await runTransaction(
+			path,
+			old => {
+				if (!old || old.openedAt) return;
+				return { ...old, openedAt: serverNow() };
+			},
+			{ applyLocally: false }
+		);
 		if (claim.committed && uid === self && me) {
 			const invite = claim.snapshot.val();
 			showSurprise(invite.callLink, name(invite.from), tryOpenSurprise);
@@ -1543,10 +1868,14 @@ function syncSessions() {
 						sessions[id] = s.val();
 						if (s.val()?.status === "finished" && roundGames.includes(s.val().type) && !finishedAnswers[id]) {
 							finishedAnswers[id] = { loading: true };
-							get(R(`answers/${id}/${s.val().total - 1}`)).then(snapshot => {
-								finishedAnswers[id] = { all: snapshot.val() || {} };
-								render();
-							}).catch(() => { delete finishedAnswers[id]; });
+							get(R(`answers/${id}/${s.val().total - 1}`))
+								.then(snapshot => {
+									finishedAnswers[id] = { all: snapshot.val() || {} };
+									render();
+								})
+								.catch(() => {
+									delete finishedAnswers[id];
+								});
 						}
 						if (s.val()?.status === "finished" && !s.val().statsQueued) finalize(id, s.val(), true);
 						if (s.val() && gameId === id && screen === "play") loadAnswers(id, s.val());
@@ -1559,22 +1888,24 @@ function syncSessions() {
 		}
 }
 function loadAnswers(id, s) {
-	if (
-		!s ||
-		expired(s) ||
-		s.status !== "active" ||
-		s.members?.[uid] !== "accepted" ||
-		!roundGames.includes(s.type)
-	)
+	if (!s || expired(s) || s.status !== "active" || s.members?.[uid] !== "accepted" || !roundGames.includes(s.type))
 		return;
 	let key = id + ":" + (s.round || 0);
-	if (s.type === "story") for (let i = 0; i < (s.round || 0); i++) {
-		let previous = id + ":" + i;
-		if (!answerCache[previous]?.all && !answerCache[previous]?.loading) {
-			answerCache[previous] = { loading: true };
-			get(R("answers/" + id + "/" + i)).then(x => { answerCache[previous] = { all: x.val() }; render(); }).catch(() => { delete answerCache[previous]; });
+	if (s.type === "story")
+		for (let i = 0; i < (s.round || 0); i++) {
+			let previous = id + ":" + i;
+			if (!answerCache[previous]?.all && !answerCache[previous]?.loading) {
+				answerCache[previous] = { loading: true };
+				get(R("answers/" + id + "/" + i))
+					.then(x => {
+						answerCache[previous] = { all: x.val() };
+						render();
+					})
+					.catch(() => {
+						delete answerCache[previous];
+					});
+			}
 		}
-	}
 	if (answerCache[key]?.watching) return;
 	answerCache[key] = { watching: true, mine: null, all: null, ready: {} };
 	let a = answerCache[key];
@@ -1629,7 +1960,12 @@ function sessionCard(id, s) {
 function homeSessionCard(id, s) {
 	if (!s || expired(s) || !["pending", "active"].includes(s.status) || s.members?.[uid] === "declined") return "";
 	const invited = s.members?.[uid] === "invited";
-	const peers = ids(s).filter(u => u !== uid).map(name).map(esc).join(", ") || "Solo";
+	const peers =
+		ids(s)
+			.filter(u => u !== uid)
+			.map(name)
+			.map(esc)
+			.join(", ") || "Solo";
 	return `<article class="home-session"><div class="home-session-top"><span class="session-label">${invited ? "Undangan untukmu" : s.status === "active" ? "Sesi berlangsung" : "Menunggu teman"}</span><span class="session-icon" aria-hidden="true">${esc(games[s.type]?.icon || "🎮")}</span></div><h3>${esc(games[s.type]?.name || "Game")}</h3><p>${peers}${s.mode ? ` · ${esc(modeLabels[s.mode] || s.mode)}` : ""}</p>${invited && s.mode === "flirty" ? '<p class="muted">Tema teasing: terima hanya jika nyaman.</p>' : ""}<div class="home-session-actions">${invited ? btn("Terima", "accept", id, "home-cta") + btn("Tolak", "decline", id, "secondary") : btn("Lanjutkan", "open", id, "home-cta")}</div></article>`;
 }
 function gameWheelView() {
@@ -1637,23 +1973,48 @@ function gameWheelView() {
 	const step = 360 / options.length;
 	const colors = ["#eed7c3", "#dce6d4", "#e6ddeb", "#f1dcd4"];
 	const gradient = options.map((_, i) => `${colors[i % colors.length]} ${i * step}deg ${(i + 1) * step}deg`).join(",");
-	const icons = options.map((type, i) => {
-		const angle = (i + .5) * step * Math.PI / 180;
-		return `<span class="wheel-icon" style="transform:translate(-50%,-50%) translate(${Math.sin(angle) * 82}px,${-Math.cos(angle) * 82}px)" title="${esc(games[type].name)}">${games[type].icon}</span>`;
-	}).join("");
-	return card(`<div class="eyebrow">Pilihan cepat · dua pemain</div><h2>Putar game acak.</h2><p class="muted">Semua ${options.length} game aktif ikut putaran. Putaran tidak membuat sesi; undangan baru dibuat setelah kamu meninjau pilihannya.</p><div class="wheel-wrap"><div class="wheel-pointer">▼</div><div class="game-wheel" id="game-wheel" style="background:conic-gradient(${gradient});transform:rotate(${wheelRotation}deg)">${icons}<span class="wheel-hub">🎲</span></div></div>${wheelSpinning ? '<p class="muted center" role="status">Memilih game…</p>' : wheelResult ? `<div class="wheel-result" role="status"><b>${esc(games[wheelResult].icon)} ${esc(games[wheelResult].name)}</b><small>${esc(games[wheelResult].desc)}</small></div>${btn("Lanjut ke undangan", "wheelInvite", "", "full")}` : ""}${btn(wheelResult ? "Putar lagi" : "Putar sekarang", "spinWheel", "", "secondary full")}`);
+	const icons = options
+		.map((type, i) => {
+			const angle = ((i + 0.5) * step * Math.PI) / 180;
+			return `<span class="wheel-icon" style="transform:translate(-50%,-50%) translate(${Math.sin(angle) * 82}px,${-Math.cos(angle) * 82}px)" title="${esc(games[type].name)}">${games[type].icon}</span>`;
+		})
+		.join("");
+	return card(
+		`<div class="eyebrow">Pilihan cepat · dua pemain</div><h2>Putar game acak.</h2><p class="muted">Semua ${options.length} game aktif ikut putaran. Putaran tidak membuat sesi; undangan baru dibuat setelah kamu meninjau pilihannya.</p><div class="wheel-wrap"><div class="wheel-pointer">▼</div><div class="game-wheel" id="game-wheel" style="background:conic-gradient(${gradient});transform:rotate(${wheelRotation}deg)">${icons}<span class="wheel-hub">🎲</span></div></div>${wheelSpinning ? '<p class="muted center" role="status">Memilih game…</p>' : wheelResult ? `<div class="wheel-result" role="status"><b>${esc(games[wheelResult].icon)} ${esc(games[wheelResult].name)}</b><small>${esc(games[wheelResult].desc)}</small></div>${btn("Lanjut ke undangan", "wheelInvite", "", "full")}` : ""}${btn(wheelResult ? "Putar lagi" : "Putar sekarang", "spinWheel", "", "secondary full")}`
+	);
 }
 function kotobaBankView() {
 	const pool = kotobaPool(customKotoba, kotobaListCategory);
 	const queryText = kotobaSearch.trim().toLocaleLowerCase();
-	const filtered = pool.filter(q => !queryText || q.data.slice(0, 3).some(v => String(v).toLocaleLowerCase().includes(queryText)));
-	return heading("Kotoba Kissa", "Bank kotoba.", "Empat materi · soal tanpa kanji") +
+	const filtered = pool.filter(
+		q => !queryText || q.data.slice(0, 3).some(v => String(v).toLocaleLowerCase().includes(queryText))
+	);
+	return (
+		heading("Kotoba Kissa", "Bank kotoba.", "Empat materi · soal tanpa kanji") +
 		btn("← Kembali ke undangan", "nav", "invite", "secondary full") +
-		card(`<h3>Tambah kotoba</h3><form id="kotoba-form"><label>Hiragana / katakana</label><input name="jp" maxlength="40" required placeholder="うれしい"><label>Romaji</label><input name="romaji" maxlength="60" required placeholder="ureshii"><label>Arti Indonesia</label><input name="meaning" maxlength="80" required placeholder="senang"><label>Catatan (opsional)</label><input name="note" maxlength="120" placeholder="Misalnya: untuk perasaan"><button class="full">Simpan kotoba</button></form>`) +
-		card(`<form id="kotoba-filter"><label>Materi</label><select name="category">${Object.entries(kotobaCategories).map(([id,label]) => `<option value="${id}" ${id === kotobaListCategory ? "selected" : ""}>${esc(label)}</option>`).join("")}</select><label>Cari kata, romaji, atau arti</label><input name="search" value="${esc(kotobaSearch)}" placeholder="Cari kotoba"><button class="full">Tampilkan</button></form>`) +
-		`<p class="muted">${filtered.length} soal · menampilkan ${Math.min(filtered.length,kotobaVisible)}. Kotoba tambahan masuk ke sesi baru.</p>` +
-		filtered.slice(0,kotobaVisible).map(({key,data}) => card(`<b>${esc(data[0])}</b> · ${esc(data[1])}<p>${esc(data[2])}</p>${key.startsWith("c_") && customKotoba[key.slice(2)]?.owner === uid ? btn("Hapus", "deleteKotoba", key.slice(2)) : ""}`)).join("") +
-		(filtered.length > kotobaVisible ? btn("Tampilkan lebih banyak", "kotobaMore", "", "secondary full") : "");
+		card(
+			`<h3>Tambah kotoba</h3><form id="kotoba-form"><label>Hiragana / katakana</label><input name="jp" maxlength="40" required placeholder="うれしい"><label>Romaji</label><input name="romaji" maxlength="60" required placeholder="ureshii"><label>Arti Indonesia</label><input name="meaning" maxlength="80" required placeholder="senang"><label>Catatan (opsional)</label><input name="note" maxlength="120" placeholder="Misalnya: untuk perasaan"><button class="full">Simpan kotoba</button></form>`
+		) +
+		card(
+			`<form id="kotoba-filter"><label>Materi</label><select name="category">${Object.entries(kotobaCategories)
+				.map(
+					([id, label]) => `<option value="${id}" ${id === kotobaListCategory ? "selected" : ""}>${esc(label)}</option>`
+				)
+				.join(
+					""
+				)}</select><label>Cari kata, romaji, atau arti</label><input name="search" value="${esc(kotobaSearch)}" placeholder="Cari kotoba"><button class="full">Tampilkan</button></form>`
+		) +
+		`<p class="muted">${filtered.length} soal · menampilkan ${Math.min(filtered.length, kotobaVisible)}. Kotoba tambahan masuk ke sesi baru.</p>` +
+		filtered
+			.slice(0, kotobaVisible)
+			.map(({ key, data }) =>
+				card(
+					`<b>${esc(data[0])}</b> · ${esc(data[1])}<p>${esc(data[2])}</p>${key.startsWith("c_") && customKotoba[key.slice(2)]?.owner === uid ? btn("Hapus", "deleteKotoba", key.slice(2)) : ""}`
+				)
+			)
+			.join("") +
+		(filtered.length > kotobaVisible ? btn("Tampilkan lebih banyak", "kotobaMore", "", "secondary full") : "")
+	);
 }
 function render() {
 	const timeTheme = applyTimeTheme();
@@ -1663,7 +2024,14 @@ function render() {
 	}
 	if (roomChatEl) {
 		const current = sessions[gameId];
-		if (screen !== "play" || !current || expired(current) || accepted(current).length !== 2 || !accepted(current).includes(chatPeer)) closeChat();
+		if (
+			screen !== "play" ||
+			!current ||
+			expired(current) ||
+			accepted(current).length !== 2 ||
+			!accepted(current).includes(chatPeer)
+		)
+			closeChat();
 		else {
 			const indicator = roomChatEl.querySelector(".chat-peer-presence");
 			if (indicator) indicator.innerHTML = presenceIndicator(chatPeer);
@@ -1676,13 +2044,30 @@ function render() {
 	if (screen === "home") {
 		homeGreeting = greetingFor(serverNow());
 		const peers = list(people).filter(([u]) => u !== uid);
-		const ongoing = list(sessions).filter(([, s]) => s && ["pending", "active"].includes(s.status)).sort((a, b) => (b[1].lastActivity || b[1].createdAt || 0) - (a[1].lastActivity || a[1].createdAt || 0)).map(([id, s]) => homeSessionCard(id, s)).filter(Boolean);
-		html += `<div class="hero home-hero">${homeSky(timeTheme)}${heading("Questionable productivity club", `${homeGreeting}, ${name(uid)}!`)}<p class="home-intro">Ada waktu sebentar? Pilih sesuatu yang seru untuk dimainkan bersama.</p></div><div class="home-section-head"><h2>The usual suspects.</h2>${btn("Lihat semua", "nav", "people", "section-link")}</div><div class="home-people">${peers.length ? peers.map(([u, p]) => `<article class="home-person"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}</b><div class="muted">${presenceIndicator(u)} ${esc(p.status || statuses[0])}</div></div><button class="home-chat" type="button" data-action="chat" data-arg="${esc(u)}" aria-label="Kirim pesan ke ${esc(p.name)}">✉</button></article>`).join("") : '<p class="muted">Belum ada teman yang terhubung.</p>'}</div><div class="home-section-head"><h2>Masih ada giliran.</h2><small>${ongoing.length} sesi aktif</small></div>${ongoing.length ? ongoing.join("") : '<p class="muted">Belum ada permainan yang menunggu.</p>'}<div class="home-section-head"><h2>Pilih suasananya.</h2>${btn("Semua game", "nav", "games", "section-link")}</div><div class="home-game-grid">${["snake", "kotoba", "sync", "reply"].filter(k => playableGames.includes(k) && games[k]).map(k => [k, games[k]]).map(([k, g]) => `<button class="home-game-tile" data-action="choose" data-arg="${esc(k)}"><span aria-hidden="true">${esc(g.icon)}</span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></button>`).join("")}</div>`;
+		const ongoing = list(sessions)
+			.filter(([, s]) => s && ["pending", "active"].includes(s.status))
+			.sort((a, b) => (b[1].lastActivity || b[1].createdAt || 0) - (a[1].lastActivity || a[1].createdAt || 0))
+			.map(([id, s]) => homeSessionCard(id, s))
+			.filter(Boolean);
+		html += `<div class="hero home-hero">${homeSky(timeTheme)}${heading("Questionable productivity club", `${homeGreeting}, ${name(uid)}!`)}<p class="home-intro">Ada waktu sebentar? Pilih sesuatu yang seru untuk dimainkan bersama.</p></div><div class="home-section-head"><h2>The usual suspects.</h2>${btn("Lihat semua", "nav", "people", "section-link")}</div><div class="home-people">${peers.length ? peers.map(([u, p]) => `<article class="home-person"><div class="avatar">${esc(p.avatar)}</div><div class="grow"><b>${esc(p.name)}</b><div class="muted">${presenceIndicator(u)} ${esc(p.status || statuses[0])}</div></div><button class="home-chat" type="button" data-action="chat" data-arg="${esc(u)}" aria-label="Kirim pesan ke ${esc(p.name)}">✉</button></article>`).join("") : '<p class="muted">Belum ada teman yang terhubung.</p>'}</div><div class="home-section-head"><h2>Masih ada giliran.</h2><small>${ongoing.length} sesi aktif</small></div>${ongoing.length ? ongoing.join("") : '<p class="muted">Belum ada permainan yang menunggu.</p>'}<div class="home-section-head"><h2>Pilih suasananya.</h2>${btn("Semua game", "nav", "games", "section-link")}</div><div class="home-game-grid">${[
+			"snake",
+			"kotoba",
+			"sync",
+			"reply"
+		]
+			.filter(k => playableGames.includes(k) && games[k])
+			.map(k => [k, games[k]])
+			.map(
+				([k, g]) =>
+					`<button class="home-game-tile" data-action="choose" data-arg="${esc(k)}"><span aria-hidden="true">${esc(g.icon)}</span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></button>`
+			)
+			.join("")}</div>`;
 	}
 	if (screen === "games") {
 		html += heading("Choose your distraction", "Pick a game.");
 		html += gameWheelView();
-		html += `<div class="game-list">${list(games).filter(([k]) => playableGames.includes(k))
+		html += `<div class="game-list">${list(games)
+			.filter(([k]) => playableGames.includes(k))
 			.map(
 				([k, g]) =>
 					`<button class="tile game-list-row" data-action="choose" data-arg="${esc(k)}"><span class="game-list-icon">${esc(g.icon)}</span><span class="game-list-copy"><b>${esc(g.name)}</b><small>${esc(g.desc)} · ${g.min}–${g.max} pemain</small></span><span class="game-list-arrow" aria-hidden="true">›</span></button>`
@@ -1715,7 +2100,8 @@ function render() {
 		html += btn("← Games", "nav", "games");
 		html += s && !expired(s) ? playView(gameId, s) : "<p>Session unavailable or expired.</p>";
 		if (s && !expired(s) && accepted(s).length === 2 && accepted(s).includes(uid)) {
-			const peer = accepted(s).find(u => u !== uid), count = unreadPeer(peer);
+			const peer = accepted(s).find(u => u !== uid),
+				count = unreadPeer(peer);
 			html += `<button type="button" class="room-chat-fab" data-action="roomChat" data-arg="${esc(peer)}" aria-label="Chat dengan ${esc(name(peer))}${count ? ", " + count + " pesan baru" : ""}">💬 <span>Chat${count ? ` <b class="room-chat-count">${count}</b>` : ""}</span></button>`;
 		}
 	}
@@ -1736,8 +2122,12 @@ function render() {
 			.join("");
 	}
 	if (screen === "surpriseSend") {
-		html += btn("← People", "nav", "people") + heading("A little detour", "Kirim catatan.", `Untuk ${name(specialPeer)} · hanya dia yang akan melihatnya.`) +
-			card(`<p>Siapkan tautan panggilan suara dari WhatsApp → Panggilan → Buat tautan panggilan. Catatan muncul sekali pada akun penerima.</p><form id="surprise-form"><label for="surprise-link">Tautan panggilan suara</label><input id="surprise-link" type="url" name="callLink" required maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://call.whatsapp.com/voice/..."><button class="full" ${busy ? "disabled" : ""}>Kirim catatan</button></form><small>Tautan hanya dibaca oleh penerima dan dihapus setelah catatan dibuka.</small>`);
+		html +=
+			btn("← People", "nav", "people") +
+			heading("A little detour", "Kirim catatan.", `Untuk ${name(specialPeer)} · hanya dia yang akan melihatnya.`) +
+			card(
+				`<p>Siapkan tautan panggilan suara dari WhatsApp → Panggilan → Buat tautan panggilan. Catatan muncul sekali pada akun penerima.</p><form id="surprise-form"><label for="surprise-link">Tautan panggilan suara</label><input id="surprise-link" type="url" name="callLink" required maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://call.whatsapp.com/voice/..."><button class="full" ${busy ? "disabled" : ""}>Kirim catatan</button></form><small>Tautan hanya dibaca oleh penerima dan dihapus setelah catatan dibuka.</small>`
+			);
 	}
 	if (screen === "nudge") {
 		html += heading("No particular reason", "Send a distraction.", name(gameId));
@@ -1747,7 +2137,10 @@ function render() {
 	}
 	if (screen === "inbox") {
 		const notes = list(inbox)
-			.filter(([, m]) => m && (!m.type || ["nudge", "note"].includes(m.type)) && (!clockReady || m.at > serverNow() - CHAT_TTL))
+			.filter(
+				([, m]) =>
+					m && (!m.type || ["nudge", "note"].includes(m.type)) && (!clockReady || m.at > serverNow() - CHAT_TTL)
+			)
 			.sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
 		html += heading("Little interruptions", "Inbox.", "Nudge dan catatan pribadi dari teman.");
 		html += notes.length
@@ -1788,7 +2181,8 @@ function render() {
 		html +=
 			heading("Unnecessary interruptions", "Notifications.") +
 			(items.length
-				? btn("Clear all notifications", "clearAlerts", "", "secondary full") + `<div class="inbox-feed">${items.map(([k, a]) => notificationCard(k, a)).join("")}</div>`
+				? btn("Clear all notifications", "clearAlerts", "", "secondary full") +
+					`<div class="inbox-feed">${items.map(([k, a]) => notificationCard(k, a)).join("")}</div>`
 				: '<p class="muted">No notifications.</p>');
 	}
 
@@ -1811,12 +2205,10 @@ function render() {
 		["inbox", "✉", "Inbox"],
 		["ranks", "★", "Report"]
 	]
-		.map(
-			([k, i, n]) => {
-				const count = k === "people" ? unreadChats() : k === "inbox" ? unreadInbox() : 0;
-				return `<button type="button" class="${navSection(screen) === k ? "active" : ""}" ${navSection(screen) === k ? 'aria-current="page"' : ""} aria-label="${n}${count ? `, ${count} ${k === "people" ? "pesan baru" : "nudge atau catatan baru"}` : ""}" data-action="nav" data-arg="${k}"><span class="nav-icon">${i}${count ? `<b class="nav-badge" aria-hidden="true">${count > 9 ? "9+" : count}</b>` : ""}</span>${n}</button>`;
-			}
-		)
+		.map(([k, i, n]) => {
+			const count = k === "people" ? unreadChats() : k === "inbox" ? unreadInbox() : 0;
+			return `<button type="button" class="${navSection(screen) === k ? "active" : ""}" ${navSection(screen) === k ? 'aria-current="page"' : ""} aria-label="${n}${count ? `, ${count} ${k === "people" ? "pesan baru" : "nudge atau catatan baru"}` : ""}" data-action="nav" data-arg="${k}"><span class="nav-icon">${i}${count ? `<b class="nav-badge" aria-hidden="true">${count > 9 ? "9+" : count}</b>` : ""}</span>${n}</button>`;
+		})
 		.join("")}</nav><p class="footer">Professionally responsible. Occasionally unserious.</p>`;
 	if (screen === "chat" && el.querySelector("#chat-form")) {
 		refreshBell();
@@ -1824,13 +2216,17 @@ function render() {
 		drawTyping();
 		return;
 	}
-	const showingLastAnswer = screen === "play" && sessions[gameId]?.status === "active" &&
-		roundGames.includes(sessions[gameId]?.type) && (sessions[gameId].round || 0) + 1 === sessions[gameId].total &&
+	const showingLastAnswer =
+		screen === "play" &&
+		sessions[gameId]?.status === "active" &&
+		roundGames.includes(sessions[gameId]?.type) &&
+		(sessions[gameId].round || 0) + 1 === sessions[gameId].total &&
 		!!answerCache[gameId + ":" + (sessions[gameId].round || 0)]?.all;
 	if (
 		document.activeElement?.matches("input,textarea,select") &&
 		el.contains(document.activeElement) &&
-		!el.querySelector("#access") && !showingLastAnswer
+		!el.querySelector("#access") &&
+		!showingLastAnswer
 	)
 		return;
 	if (showingLastAnswer) document.activeElement?.blur();
@@ -1849,67 +2245,104 @@ function render() {
 	}
 }
 function snakeView(s) {
-	const b = s.board || initialBoard(), p = accepted(s), player = b.turn % 2, myTurn = p[player] === uid;
+	const b = s.board || initialBoard(),
+		p = accepted(s),
+		player = b.turn % 2,
+		myTurn = p[player] === uid;
 	// Use the shared profile avatar for each roster member on both screens.
 	const faceFor = i => esc(face(p[i]));
-	const cells = squares().map(n => {
-		const jump = ladders[n] || snakes[n];
-		const prompt = b.version === 2 ? promptSquares.includes(n) : legacyPrompts[n] !== undefined;
-		const kind = ladders[n] ? "ladder" : snakes[n] ? "snake" : prompt ? "prompt" : n === 30 ? "finish" : "";
-		const icon = ladders[n] ? "🪜" : snakes[n] ? "🐍" : prompt ? "💬" : n === 30 ? "🏁" : "";
-		const pieces = [b.p0 === n ? `<span class="snake-piece first">${faceFor(0)}</span>` : "", b.p1 === n ? `<span class="snake-piece second">${faceFor(1)}</span>` : ""].join("");
-		return `<div class="snake-cell ${kind}" aria-label="Petak ${n}${jump ? " menuju " + jump : ""}"><b>${n}</b><span class="snake-icon">${icon}</span>${jump ? `<small>${ladders[n] ? "↗" : "↘"} ${jump}</small>` : ""}<div class="snake-pieces">${pieces}</div></div>`;
-	}).join("");
+	const cells = squares()
+		.map(n => {
+			const jump = ladders[n] || snakes[n];
+			const prompt = b.version === 2 ? promptSquares.includes(n) : legacyPrompts[n] !== undefined;
+			const kind = ladders[n] ? "ladder" : snakes[n] ? "snake" : prompt ? "prompt" : n === 30 ? "finish" : "";
+			const icon = ladders[n] ? "🪜" : snakes[n] ? "🐍" : prompt ? "💬" : n === 30 ? "🏁" : "";
+			const pieces = [
+				b.p0 === n ? `<span class="snake-piece first">${faceFor(0)}</span>` : "",
+				b.p1 === n ? `<span class="snake-piece second">${faceFor(1)}</span>` : ""
+			].join("");
+			return `<div class="snake-cell ${kind}" aria-label="Petak ${n}${jump ? " menuju " + jump : ""}"><b>${n}</b><span class="snake-icon">${icon}</span>${jump ? `<small>${ladders[n] ? "↗" : "↘"} ${jump}</small>` : ""}<div class="snake-pieces">${pieces}</div></div>`;
+		})
+		.join("");
 	let info = `<div class="snake-players">${p.map((u, i) => `<div class="snake-player ${player === i && b.phase !== "done" ? "active" : ""}"><span>${faceFor(i)}</span><div><b>${esc(name(u))}</b><small>Petak ${b[i ? "p1" : "p0"]}/30</small></div></div>`).join("")}</div>`;
 	info += `<div class="snake-board" role="img" aria-label="Papan ular tangga 30 petak">${cells}</div><p class="muted snake-paths">🪜 3→11 · 8→16 · 19→27<br>🐍 14→5 · 21→10 · 26→17</p>`;
-	if (b.last) info += card(`<small>Langkah terakhir · ${esc(name(p[b.last.player]))}</small><p>🎲 ${b.last.roll} · ${b.last.from || "Mulai"} → ${b.last.land}${b.last.to !== b.last.land ? " → " + b.last.to : ""}</p>${b.last.note ? `<div class="snake-last-answer"><b>💬 ${esc(promptForBoard(b) || "Pertanyaan petak " + b.last.land)}</b><p>${esc(b.last.note)}</p></div>` : ""}`);
-	if (b.phase === "done") return info + card(`<h2>🏁 ${esc(name(p[b.last.player]))} sampai di petak 30!</h2><p>Menyiapkan hasil akhir…</p>`);
+	if (b.last)
+		info += card(
+			`<small>Langkah terakhir · ${esc(name(p[b.last.player]))}</small><p>🎲 ${b.last.roll} · ${b.last.from || "Mulai"} → ${b.last.land}${b.last.to !== b.last.land ? " → " + b.last.to : ""}</p>${b.last.note ? `<div class="snake-last-answer"><b>💬 ${esc(promptForBoard(b) || "Pertanyaan petak " + b.last.land)}</b><p>${esc(b.last.note)}</p></div>` : ""}`
+		);
+	if (b.phase === "done")
+		return info + card(`<h2>🏁 ${esc(name(p[b.last.player]))} sampai di petak 30!</h2><p>Menyiapkan hasil akhir…</p>`);
 	if (b.phase === "prompt") {
-		info += card(`<div class="eyebrow">Petak obrolan · ${b.last.land}</div><h2>${esc(promptForBoard(b) || "Pilih satu hal seru untuk diceritakan.")}</h2><p class="muted">${esc(name(p[player]))} menjawab atau melewati. Pertanyaan ini terlihat di kedua layar.</p>${myTurn ? `<form id="snake-note"><label>Jawaban singkat (opsional)</label><input name="note" maxlength="180" placeholder="Tulis jawaban…"><button class="full">Kirim & lanjut</button></form>${btn("Lewati & lanjut", "snakeSkip", "", "secondary full")}` : '<p class="muted">Menunggu jawaban temanmu…</p>'}`);
+		info += card(
+			`<div class="eyebrow">Petak obrolan · ${b.last.land}</div><h2>${esc(promptForBoard(b) || "Pilih satu hal seru untuk diceritakan.")}</h2><p class="muted">${esc(name(p[player]))} menjawab atau melewati. Pertanyaan ini terlihat di kedua layar.</p>${myTurn ? `<form id="snake-note"><label>Jawaban singkat (opsional)</label><input name="note" maxlength="180" placeholder="Tulis jawaban…"><button class="full">Kirim & lanjut</button></form>${btn("Lewati & lanjut", "snakeSkip", "", "secondary full")}` : '<p class="muted">Menunggu jawaban temanmu…</p>'}`
+		);
 		return info;
 	}
-	info += card(`<div class="eyebrow">Giliran ${esc(name(p[player]))}</div><h2>${b.phase === "move" ? "Dadu menunjukkan " + b.roll : "Siap jalan?"}</h2><p>${b.phase === "move" ? "Lihat hasil dadu, lalu tekan Jalan untuk menggerakkan pion." : myTurn ? "Lempar dadu untuk memulai giliranmu." : "Menunggu temanmu melempar dadu."}</p>${myTurn ? btn(b.phase === "move" ? "👣 Jalan " + b.roll + " langkah" : "🎲 Lempar dadu", b.phase === "move" ? "snakeMove" : "snakeRoll", "", "full") : ""}`);
+	info += card(
+		`<div class="eyebrow">Giliran ${esc(name(p[player]))}</div><h2>${b.phase === "move" ? "Dadu menunjukkan " + b.roll : "Siap jalan?"}</h2><p>${b.phase === "move" ? "Lihat hasil dadu, lalu tekan Jalan untuk menggerakkan pion." : myTurn ? "Lempar dadu untuk memulai giliranmu." : "Menunggu temanmu melempar dadu."}</p>${myTurn ? btn(b.phase === "move" ? "👣 Jalan " + b.roll + " langkah" : "🎲 Lempar dadu", b.phase === "move" ? "snakeMove" : "snakeRoll", "", "full") : ""}`
+	);
 	return info;
 }
 async function snakeAction(action) {
-	const id = gameId, s = sessions[id];
+	const id = gameId,
+		s = sessions[id];
 	if (!s || s.type !== "snake" || s.status !== "active") throw Error("Sesi tidak tersedia.");
 	const roll = action === "roll" ? 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 6) : 0;
-	const tx = await runTransaction(R(`sessions/${id}/board`), old => {
-		if (!old || accepted(s)[old.turn % 2] !== uid || old.phase !== action) return;
-		return action === "roll" ? rolledBoard(old, roll) : movedBoard(old);
-	}, { applyLocally: false });
+	const tx = await runTransaction(
+		R(`sessions/${id}/board`),
+		old => {
+			if (!old || accepted(s)[old.turn % 2] !== uid || old.phase !== action) return;
+			return action === "roll" ? rolledBoard(old, roll) : movedBoard(old);
+		},
+		{ applyLocally: false }
+	);
 	if (!tx.committed) throw Error("Giliran berubah. Muat ulang sesi lalu coba lagi.");
 	const next = tx.snapshot.val();
 	if (next.phase !== "done") {
 		const patch = { [`sessions/${id}/lastActivity`]: serverTimestamp() };
-		if (action === "move" && next.phase === "roll") alertPatch(accepted(s)[next.turn % 2], "turn", id, patch, `snake_${id}_${next.turn}`);
+		if (action === "move" && next.phase === "roll")
+			alertPatch(accepted(s)[next.turn % 2], "turn", id, patch, `snake_${id}_${next.turn}`);
 		await update(R(), patch).catch(() => {});
 	}
 	if (next.phase === "done") maybeFinish(id, { ...s, board: next });
 }
 async function submitSnakeNote(note) {
-	const id = gameId, s = sessions[id];
+	const id = gameId,
+		s = sessions[id];
 	if (!s || s.type !== "snake" || s.status !== "active") throw Error("Sesi tidak tersedia.");
-	const tx = await runTransaction(R(`sessions/${id}/board`), old => {
-		if (!old || old.phase !== "prompt" || accepted(s)[old.turn % 2] !== uid) return;
-		return answeredBoard(old, note);
-	}, { applyLocally: false });
+	const tx = await runTransaction(
+		R(`sessions/${id}/board`),
+		old => {
+			if (!old || old.phase !== "prompt" || accepted(s)[old.turn % 2] !== uid) return;
+			return answeredBoard(old, note);
+		},
+		{ applyLocally: false }
+	);
 	if (!tx.committed) throw Error("Pertanyaan sudah ditutup atau giliran berubah.");
-	const next = tx.snapshot.val(), patch = { [`sessions/${id}/lastActivity`]: serverTimestamp() };
+	const next = tx.snapshot.val(),
+		patch = { [`sessions/${id}/lastActivity`]: serverTimestamp() };
 	alertPatch(accepted(s)[next.turn % 2], "turn", id, patch, `snake_${id}_${next.turn}`);
 	await update(R(), patch).catch(() => {});
 }
 function lastRoundReveal(id, s) {
 	if (!roundGames.includes(s.type)) return "";
-	const r = s.total - 1, data = finishedAnswers[id]?.all || answerCache[id + ":" + r]?.all;
+	const r = s.total - 1,
+		data = finishedAnswers[id]?.all || answerCache[id + ":" + r]?.all;
 	if (!data) return card('<p class="muted">Memuat jawaban soal terakhir…</p>');
 	const question = questionAt(s, s.type === "story" ? 0 : r);
 	const prompt = Array.isArray(question) ? question[0] : question;
-	const headingText = s.type === "choice" ? "This or that?" : s.type === "rps" ? "Choose your weapon (of comedy)." : String(prompt || "Soal terakhir");
-	let answerRows = accepted(s).map(u => `<p><b>${esc(name(u))}</b>: ${esc(roundLabel(s, r, data[u]?.value) ?? "—")}</p>`).join("");
+	const headingText =
+		s.type === "choice"
+			? "This or that?"
+			: s.type === "rps"
+				? "Choose your weapon (of comedy)."
+				: String(prompt || "Soal terakhir");
+	let answerRows = accepted(s)
+		.map(u => `<p><b>${esc(name(u))}</b>: ${esc(roundLabel(s, r, data[u]?.value) ?? "—")}</p>`)
+		.join("");
 	let correct = "";
-	if (["trivia", "kotoba"].includes(s.type) && Array.isArray(question)) correct = `<p><b>Jawaban benar:</b> ${esc(question[1]?.[question[2]] ?? "—")}</p>`;
+	if (["trivia", "kotoba"].includes(s.type) && Array.isArray(question))
+		correct = `<p><b>Jawaban benar:</b> ${esc(question[1]?.[question[2]] ?? "—")}</p>`;
 	return card(`<div class="eyebrow">Jawaban terakhir</div><h3>${esc(headingText)}</h3>${answerRows}${correct}`);
 }
 function playView(id, s) {
@@ -1923,12 +2356,16 @@ function playView(id, s) {
 		h += ids(s)
 			.map(u => card(`${esc(name(u))} · ${esc(s.members[u])}`))
 			.join("");
-		if (host && p.length >= g.min && (g.max !== 2 || p.length === 2)) h += btn("Start with accepted players", "start", id, "full");
+		if (host && p.length >= g.min && (g.max !== 2 || p.length === 2))
+			h += btn("Start with accepted players", "start", id, "full");
 		return h + '<p class="muted">Waiting for invitations.</p>';
 	}
 	if (s.status === "finished") return h + lastRoundReveal(id, s) + resultView(id, s);
 	if (roundGames.includes(s.type) && r + 1 === s.total && answerCache[id + ":" + r]?.all)
-		return h + `<section class="final-round-reveal" role="status">${lastRoundReveal(id, s)}${btn("Lihat hasil akhir", "next", id, "full")}</section>`;
+		return (
+			h +
+			`<section class="final-round-reveal" role="status">${lastRoundReveal(id, s)}${btn("Lihat hasil akhir", "next", id, "full")}</section>`
+		);
 	if (s.type === "snake") return h + snakeView(s);
 	if (s.type === "ttt" || s.type === "connect") {
 		let w = s.type === "ttt" ? 3 : 7,
@@ -1968,16 +2405,21 @@ function playView(id, s) {
 		q = Array.isArray(prompt) ? prompt[0] : prompt;
 		h += `<div class="eyebrow">Bagian ${r + 1} / ${s.total}</div><h2>${esc(q)}</h2>`;
 		if (s.type === "story") {
-			let previous = Array.from({ length: r }, (_, i) => answerCache[id + ":" + i]?.all?.[p[i % 2]]?.value)
-				.filter(x => typeof x === "string" && x.trim());
+			let previous = Array.from({ length: r }, (_, i) => answerCache[id + ":" + i]?.all?.[p[i % 2]]?.value).filter(
+				x => typeof x === "string" && x.trim()
+			);
 			if (previous.length) h += card(`<h3>Cerita sejauh ini</h3>${previous.map(x => `<p>${esc(x)}</p>`).join("")}`);
 			h += `<p class="muted">Giliran ${esc(name(turn))} menulis. Teman lain menunggu hasilnya.</p>`;
 		}
 		if (a.all) {
-			h += (s.type === "story" ? [turn] : p).map(u => card(`<b>${esc(name(u))}</b><p>${esc(roundLabel(s, r, a.all[u]?.value) ?? "—")}</p>`)).join("");
-			if (s.type === "sync" || s.type === "plan" || s.type === "reply") h += card(a.all[p[0]]?.value === a.all[p[1]]?.value ? "Satu frekuensi!" : "Dua pilihan, satu cerita.");
+			h += (s.type === "story" ? [turn] : p)
+				.map(u => card(`<b>${esc(name(u))}</b><p>${esc(roundLabel(s, r, a.all[u]?.value) ?? "—")}</p>`))
+				.join("");
+			if (s.type === "sync" || s.type === "plan" || s.type === "reply")
+				h += card(a.all[p[0]]?.value === a.all[p[1]]?.value ? "Satu frekuensi!" : "Dua pilihan, satu cerita.");
 			if (s.type === "radar") h += card(`Jarak jawaban: ${Math.abs(a.all[p[0]]?.value - a.all[p[1]]?.value)} poin`);
-			if (host || (s.version && r + 1 >= s.total)) h += btn(r + 1 >= s.total ? "Lihat hasil akhir" : "Bagian berikutnya", "next", id, "full");
+			if (host || (s.version && r + 1 >= s.total))
+				h += btn(r + 1 >= s.total ? "Lihat hasil akhir" : "Bagian berikutnya", "next", id, "full");
 			else h += '<p class="muted">Menunggu pembuat sesi.</p>';
 		} else if (a.mine !== null && a.mine !== undefined) {
 			h += card("<h3>Jawaban tersimpan.</h3><p>Menunggu temanmu.</p>");
@@ -1988,7 +2430,10 @@ function playView(id, s) {
 		} else if (s.type === "radar") {
 			h += `<div class="options">${Array.from({ length: 11 }, (_, i) => btn(String(i), "answer", i)).join("")}</div>`;
 		} else {
-			h += `<div class="options">${prompt.slice(1).map((o, i) => btn(o, "answer", i)).join("")}</div>`;
+			h += `<div class="options">${prompt
+				.slice(1)
+				.map((o, i) => btn(o, "answer", i))
+				.join("")}</div>`;
 		}
 		h += `<p class="muted">${Object.keys(a.ready || {}).length}/2 siap · tanpa timer.</p>`;
 		return h;
@@ -2022,7 +2467,10 @@ function playView(id, s) {
 	h += `<div class="eyebrow">Round ${r + 1} / ${s.total}</div>${s.type === "kotoba" ? "" : `<h2>${esc(q)}</h2>`}`;
 	if (a.all) {
 		h += p.map(u => card(`<b>${esc(name(u))}</b><p>${esc(opts[a.all[u]?.value] ?? "Skipped")}</p>`)).join("");
-		if (s.type === "trivia" || s.type === "kotoba") h += card(`${s.type === "kotoba" ? (questionAt(s,r)[6] === "japanese" ? "Bahasa Jepang: " : "Arti: ") : "Correct: "}${esc(opts[questionAt(s, r)[2]])}${s.type === "kotoba" && questionAt(s,r)[6] === "japanese" ? ` · ${esc(questionAt(s,r)[3])}` : ""}${s.type === "kotoba" && questionAt(s,r)[4] ? `<p>${esc(questionAt(s,r)[4])}</p>` : ""}`);
+		if (s.type === "trivia" || s.type === "kotoba")
+			h += card(
+				`${s.type === "kotoba" ? (questionAt(s, r)[6] === "japanese" ? "Bahasa Jepang: " : "Arti: ") : "Correct: "}${esc(opts[questionAt(s, r)[2]])}${s.type === "kotoba" && questionAt(s, r)[6] === "japanese" ? ` · ${esc(questionAt(s, r)[3])}` : ""}${s.type === "kotoba" && questionAt(s, r)[4] ? `<p>${esc(questionAt(s, r)[4])}</p>` : ""}`
+			);
 		if (s.type === "guess" || s.type === "choice")
 			h += card(
 				p.every(u => a.all[u]?.value >= 0) && new Set(p.map(u => a.all[u]?.value)).size === 1
@@ -2072,19 +2520,39 @@ el.addEventListener("submit", e => {
 		e.target.querySelector("button").disabled = true;
 		document.activeElement?.blur();
 		act(async () => {
-			let s = sessions[gameId], r = s?.round || 0, value = String(f.value || "").trim();
-			if (!s || !["story", "sync", "fill"].includes(s.type) || !value || value.length > (s.type === "sync" ? 40 : 180)) throw Error("Jawaban tidak valid.");
+			let s = sessions[gameId],
+				r = s?.round || 0,
+				value = String(f.value || "").trim();
+			if (!s || !["story", "sync", "fill"].includes(s.type) || !value || value.length > (s.type === "sync" ? 40 : 180))
+				throw Error("Jawaban tidak valid.");
 			if (s.type === "story" && accepted(s)[r % 2] !== uid) throw Error("Belum giliranmu.");
-			let patch = { [`answers/${gameId}/${r}/${uid}`]: { value }, [`ready/${gameId}/${r}/${uid}`]: true, [`sessions/${gameId}/lastActivity`]: serverTimestamp() };
-			for (let u of accepted(s).filter(u => u !== uid)) alertPatch(u, "answered", gameId, patch, "answer_" + gameId + "_" + r + "_" + uid);
+			let patch = {
+				[`answers/${gameId}/${r}/${uid}`]: { value },
+				[`ready/${gameId}/${r}/${uid}`]: true,
+				[`sessions/${gameId}/lastActivity`]: serverTimestamp()
+			};
+			for (let u of accepted(s).filter(u => u !== uid))
+				alertPatch(u, "answered", gameId, patch, "answer_" + gameId + "_" + r + "_" + uid);
 			await update(R(), patch);
 		});
 		return;
 	}
 	if (e.target.id === "kotoba-form") {
 		act(async () => {
-			const jp = String(f.jp || "").trim(), romaji = String(f.romaji || "").trim(), meaning = String(f.meaning || "").trim(), note = String(f.note || "").trim();
-			if (!kanaOnly(jp) || jp.length > 40 || !romaji || romaji.length > 60 || !meaning || meaning.length > 80 || note.length > 120) throw Error("Isi kotoba dengan hiragana/katakana, romaji, dan arti yang valid.");
+			const jp = String(f.jp || "").trim(),
+				romaji = String(f.romaji || "").trim(),
+				meaning = String(f.meaning || "").trim(),
+				note = String(f.note || "").trim();
+			if (
+				!kanaOnly(jp) ||
+				jp.length > 40 ||
+				!romaji ||
+				romaji.length > 60 ||
+				!meaning ||
+				meaning.length > 80 ||
+				note.length > 120
+			)
+				throw Error("Isi kotoba dengan hiragana/katakana, romaji, dan arti yang valid.");
 			if (kotobaPool(customKotoba).some(q => q.data[0] === jp)) throw Error("Kotoba ini sudah ada di bank.");
 			const id = push(R("kotobaWords")).key;
 			await set(R("kotobaWords/" + id), { jp, romaji, meaning, note, owner: uid });
@@ -2095,7 +2563,9 @@ el.addEventListener("submit", e => {
 	}
 	if (e.target.id === "kotoba-filter") {
 		kotobaListCategory = Object.hasOwn(kotobaCategories, f.category) ? f.category : "all";
-		kotobaSearch = String(f.search || "").trim().slice(0, 80);
+		kotobaSearch = String(f.search || "")
+			.trim()
+			.slice(0, 80);
 		kotobaVisible = 40;
 		render();
 		return;
@@ -2140,7 +2610,8 @@ el.addEventListener("submit", e => {
 		act(async () => {
 			const link = safeCallLink(String(f.callLink || "").trim());
 			const peer = specialPeer;
-			if (!link || !peer || peer === uid || !people[peer] || !connected) throw Error("Tautan atau penerima tidak valid. Gunakan tautan panggilan suara WhatsApp.");
+			if (!link || !peer || peer === uid || !people[peer] || !connected)
+				throw Error("Tautan atau penerima tidak valid. Gunakan tautan panggilan suara WhatsApp.");
 			const key = push(R("specialInvites/" + peer)).key;
 			await set(R("specialInvites/" + peer + "/" + key), { from: uid, callLink: link, sentAt: serverTimestamp() });
 			document.activeElement?.blur();
@@ -2216,13 +2687,30 @@ el.addEventListener("change", e => {
 	e.target.value = "";
 	attachChatImage(file);
 });
-el.addEventListener("input", e => { resizeChatInput(e.target); onChatTypingInput(e.target); saveChatDraft(e.target); });
+el.addEventListener("input", e => {
+	resizeChatInput(e.target);
+	onChatTypingInput(e.target);
+	saveChatDraft(e.target);
+});
 el.addEventListener("click", e => {
 	if (handleStickerClick(e.target)) return;
-	if (e.target.closest("[data-chat-send]")) { sendChat(el.querySelector("#chat-form")); return; }
-	if (e.target.closest("[data-chat-remove]")) { chatImageRequest++; chatImageDraft = ""; chatImageError = ""; chatImageBusy = false; refreshChatImagePreview(); return; }
+	if (e.target.closest("[data-chat-send]")) {
+		sendChat(el.querySelector("#chat-form"));
+		return;
+	}
+	if (e.target.closest("[data-chat-remove]")) {
+		chatImageRequest++;
+		chatImageDraft = "";
+		chatImageError = "";
+		chatImageBusy = false;
+		refreshChatImagePreview();
+		return;
+	}
 	const photo = e.target.closest("[data-chat-photo]");
-	if (photo) { openChatPhoto(photo); return; }
+	if (photo) {
+		openChatPhoto(photo);
+		return;
+	}
 	let b = e.target.closest("[data-action]");
 	if (!b) return;
 	let a = b.dataset.action,
@@ -2256,24 +2744,36 @@ el.addEventListener("click", e => {
 		document.activeElement?.blur();
 		render();
 		const disk = el.querySelector("#game-wheel");
-		requestAnimationFrame(() => { if (disk?.isConnected) disk.style.transform = `rotate(${newAngle}deg)`; });
+		requestAnimationFrame(() => {
+			if (disk?.isConnected) disk.style.transform = `rotate(${newAngle}deg)`;
+		});
 		wheelRotation = newAngle;
-		wheelTimer = setTimeout(() => {
-			wheelSpinning = false;
-			wheelTimer = null;
-			wheelResult = result;
-			if (screen === "games" && me) render();
-		}, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1900);
+		wheelTimer = setTimeout(
+			() => {
+				wheelSpinning = false;
+				wheelTimer = null;
+				wheelResult = result;
+				if (screen === "games" && me) render();
+			},
+			matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1900
+		);
 		return;
 	}
 	if (a === "wheelInvite") {
-		if (!wheelResult || !wheelCandidates(games, playableGames).includes(wheelResult)) { error = "Pilihan tidak tersedia. Putar lagi."; render(); return; }
+		if (!wheelResult || !wheelCandidates(games, playableGames).includes(wheelResult)) {
+			error = "Pilihan tidak tersedia. Putar lagi.";
+			render();
+			return;
+		}
 		chosenGame = wheelResult;
 		const peers = list(people).filter(([u]) => u !== uid);
 		selected = peers.length === 1 ? [peers[0][0]] : [];
 		mode = chosenGame === "reply" ? "flirty" : "mixed";
 		roundCount = x === "kotoba" ? 5 : 10;
-		if (x === "kotoba") { kotobaCategory = "all"; kotobaDirection = "meaning"; }
+		if (x === "kotoba") {
+			kotobaCategory = "all";
+			kotobaDirection = "meaning";
+		}
 		rematchOf = "";
 		screen = "invite";
 		render();
@@ -2295,7 +2795,11 @@ el.addEventListener("click", e => {
 	}
 	if (a === "rematch") {
 		let old = sessions[x];
-		if (!old || !playableGames.includes(old.type)) { error = "Game ini sudah tidak menerima sesi baru. Hasil lama tetap tersedia."; render(); return; }
+		if (!old || !playableGames.includes(old.type)) {
+			error = "Game ini sudah tidak menerima sesi baru. Hasil lama tetap tersedia.";
+			render();
+			return;
+		}
 		chosenGame = old.type;
 		selected = accepted(old).filter(u => u !== uid);
 		mode = old.mode === "custom" ? "mixed" : old.mode || "mixed";
@@ -2470,7 +2974,10 @@ el.addEventListener("click", e => {
 			}
 			if (chosenGame === "kotoba") {
 				const entries = kotobaPool(customKotoba, kotobaCategory);
-				if (entries.length < 4 || new Set(entries.map(q => q.data[2])).size < 4) throw Error("Kategori ini memerlukan minimal empat kotoba dengan arti berbeda. Tambahkan kata di bank atau pilih materi lain.");
+				if (entries.length < 4 || new Set(entries.map(q => q.data[2])).size < 4)
+					throw Error(
+						"Kategori ini memerlukan minimal empat kotoba dengan arti berbeda. Tambahkan kata di bank atau pilih materi lain."
+					);
 				obj.requestedRounds = roundCount;
 				obj.kotobaCategory = kotobaCategory;
 				obj.kotobaDirection = kotobaDirection;
@@ -2502,7 +3009,8 @@ el.addEventListener("click", e => {
 		if (a === "start") {
 			let z = sessions[x],
 				p = accepted(z);
-			if (playableGames.includes(z.type) && (p.length < games[z.type].min || p.length > games[z.type].max)) throw Error("Permainan ini memerlukan tepat dua pemain.");
+			if (playableGames.includes(z.type) && (p.length < games[z.type].min || p.length > games[z.type].max))
+				throw Error("Permainan ini memerlukan tepat dua pemain.");
 			let fields = {
 				status: "active",
 				playerCount: p.length,
@@ -2566,8 +3074,10 @@ el.addEventListener("click", e => {
 			return;
 		}
 		if (a === "answer") {
-			if (s.type === "kotoba" && (!Number.isInteger(Number(x)) || Number(x) < 0 || Number(x) > 3)) throw Error("Pilih salah satu arti kotoba.");
-			if (gentleGames.includes(s.type) && ["story", "sync", "fill"].includes(s.type) && Number(x) !== -1) throw Error("Gunakan formulir jawaban.");
+			if (s.type === "kotoba" && (!Number.isInteger(Number(x)) || Number(x) < 0 || Number(x) > 3))
+				throw Error("Pilih salah satu arti kotoba.");
+			if (gentleGames.includes(s.type) && ["story", "sync", "fill"].includes(s.type) && Number(x) !== -1)
+				throw Error("Gunakan formulir jawaban.");
 			if (s.type === "story" && accepted(s)[(s.round || 0) % 2] === uid) throw Error("Giliranmu menulis kalimat.");
 			let r = s.round || 0,
 				p = accepted(s),
@@ -2625,8 +3135,7 @@ document.addEventListener("visibilitychange", () => {
 	if (document.hidden) clearTyping();
 	else drawTyping();
 	if (!document.hidden && screen === "home" && homeGreeting !== greetingFor(serverNow())) render();
-	if (connected && presenceReady && connectionRef)
-		writePresence();
+	if (connected && presenceReady && connectionRef) writePresence();
 	if (!document.hidden) {
 		drawChat();
 		cleanChats();
