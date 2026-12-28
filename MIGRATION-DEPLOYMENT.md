@@ -53,3 +53,18 @@ Sebelum push aplikasi, publikasikan Rules baru dari `database.rules.json`. Rules
 5. Jalankan `node tools/test-core.mjs`, `node tools/test-chat-reactions.mjs`, `node tools/test-chat-sticker-pin.mjs`, dan seluruh `tools/test-*.mjs`. Validasi juga dengan dua akun pada Firebase Emulator atau project uji: Rules, chat lama, stiker dari kedua sisi, balas stiker, pin/unpin, reaksi tambahan, clear chat, batas delapan jam, draf, jawaban soal terakhir, sesi lama, dan tampilan iPhone 11 Safari. Tes lokal dalam ZIP memeriksa logika dan struktur Rules; belum menggantikan pengujian Firebase aktif dan perangkat nyata.
 
 Tidak ada migrasi database atau penghapusan data. Sematan hanya menyimpan ID pesan dan draf tersimpan lokal di browser, bukan di Firebase. Jika deploy tertunda di salah satu perangkat, refresh perangkat tersebut setelah build GitHub Pages selesai.
+
+## Penyempurnaan kontrol chat — 22 Desember 2026
+
+Jika rilis roadmap sebelumnya sudah terpasang, pembaruan ini cukup mengganti `assets/app.js`, `assets/style.css`, dan `index.html`. Firebase Rules tidak berubah. Setelah GitHub Pages selesai membangun, refresh kedua perangkat satu kali untuk memastikan CSS dan JavaScript versi baru dimuat. ZIP lengkap juga berisi seluruh source dan dokumentasi, tetapi tetap tidak berisi `assets/config.js`; pertahankan konfigurasi aktif Anda di repository.
+# Pembaruan presence (28 Desember 2026)
+
+1. Cadangkan Rules yang saat ini aktif di Firebase Console. Bandingkan dengan `database.rules.json` dalam paket ini jika Anda pernah mengubah Rules langsung di Console setelah rilis sebelumnya.
+2. Terbitkan seluruh isi `database.rules.json` pada **Realtime Database → Rules** terlebih dahulu. Bagian presence menerima nilai lama `true`/`"background"` dan format baru `{state, updatedAt}`; cabang lain sama dengan rilis sumber. Mengunggah JSON ini ke GitHub saja tidak mengubah Rules aktif.
+3. Unggah seluruh isi ZIP ke repository `xsptr/off-duty`, **pertahankan `assets/config.js` milik Anda**. Paket tidak memuat file itu. Tunggu GitHub Pages selesai menerbitkan, lalu refresh Off Duty pada kedua perangkat. `index.html` memanggil `app.js?v=20261228-1` dan aplikasi memanggil `presence.mjs?v=20261228-1`.
+4. Periksa indikator pada dua perangkat: tab terlihat → hijau; pindah tab → hitam bila pembaruan berhasil; tutup tab atau putus jaringan → putih setelah koneksi diputus oleh Firebase atau paling lambat sekitar 3 menit sejak pembaruan terakhir. Browser ponsel dapat menunda pengiriman saat ditangguhkan, sehingga transisi hitam tidak dijamin.
+
+Saat hanya satu perangkat yang sudah refresh, chat dan game tetap memakai jalur/rules yang sama, tetapi kedua versi dapat menampilkan indikator yang berbeda. Klien baru mengabaikan catatan presence lama tanpa waktu; klien lama tidak memahami objek baru. Jangan hapus seluruh node `presence` ketika ada pemain lain terhubung. Catatan lama dapat dibiarkan: aplikasi baru mengabaikannya, dan bila koneksi lama benar-benar masih hidup, `onDisconnect` lama akan menghapusnya ketika terputus. Tidak perlu menghapus akun atau database.
+
+Pemeriksaan lokal: `node tools/test-presence.mjs`, `node tools/test-core.mjs`, `node tools/test-chat-sticker-pin.mjs`, dan `node tools/test-typing-rules.mjs`. Pemeriksaan ini tidak menggantikan uji langsung Firebase Rules serta dua perangkat nyata.
+

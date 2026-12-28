@@ -142,3 +142,19 @@
 - Kartu langkah terakhir Ular Tangga menampilkan pertanyaan dan jawaban atau pilihan lewati pada kedua layar.
 - Mengganti tujuh label game menjadi Oopsinerary, Coincidence Club, Winkognito, Chapter Maybe, Pekaboo, Chatters & Ladders, dan You Know the Rest… tanpa mengubah ID, bank pertanyaan, statistik, atau sesi lama.
 - Memperbarui cache version pada `index.html` dan import modul yang berubah. Memperbaiki harness lokal `test-chat-reply.mjs` agar meneruskan snapshot `data` ke ekspresi Rules.
+
+## 2026-12-22 — Kontrol chat lebih ringkas
+
+- Ikon stiker pada kolom chat disederhanakan menjadi satu wajah persegi bergaris tanpa lipatan atau latar tombol, sesuai mockup terbaru.
+- Tombol sematkan memakai ikon pin SVG kecil di sebelah reaksi dan Balas. Ikon berwarna aksen saat pesan tersemat; penanda pin ganda di bubble dihapus.
+- Bar sematan memakai ikon garis kecil. Aturan gaya tombol umum dikecualikan untuk kontrol chat agar tidak berubah menjadi tombol bulat berwarna pada tema siang ataupun malam.
+- Menyesuaikan ukuran tombol foto, stiker, kolom teks, dan tombol Kirim pada layar sempit serta chat di ruang game. Versi cache HTML diperbarui.
+- Perubahan ini hanya pada `assets/app.js`, `assets/style.css`, `index.html`, dan dokumentasi. `database.rules.json` tidak berubah dari rilis roadmap sebelumnya.
+# Presence dengan masa berlaku (28 Desember 2026)
+
+- Setiap koneksi kini menyimpan `state` dan `updatedAt` menggunakan waktu server. Pembaruan dikirim setiap 60 detik, serta segera saat tab masuk atau keluar dari latar belakang.
+- Indikator hijau/hitam hanya memakai catatan yang diperbarui dalam 3 menit terakhir. Catatan `true`/`background` lama yang tidak memiliki waktu tidak lagi menyebabkan indikator hijau selamanya pada klien baru.
+- Saat logout, aplikasi mencoba menghapus koneksi miliknya sebelum keluar. `onDisconnect` tetap menjadi cadangan ketika koneksi terputus.
+- Realtime Database Rules tetap menerima format presence lama selama penerapan bertahap. Cabang rules selain presence tidak diubah; data akun, chat, dan game tetap digunakan.
+- Versi cache `index.html` dinaikkan agar ponsel mengambil aplikasi yang baru.
+

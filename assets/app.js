@@ -5,6 +5,7 @@ import { greetingFor, themeFor } from "./greeting.js?v=20261215-2";
 import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.js?v=20261210-9";
 import { ladders, snakes, legacyPrompts, promptSquares, promptForBoard, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js?v=20261216-5";
 import { quickReactions, reactionOptions, nextReaction } from "./chat-reactions.js?v=20261222-1";
+import { presenceState } from "./presence.mjs?v=20261228-1";
 import { stickers, stickerById, stickerSvg } from "./stickers.js?v=20261222-1";
 import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-9";
 import { modesFor, poolFor, choosePool, questionCountForSession, selectionFieldsForSession, customData, customLabel } from "./questions.js?v=20261210-9";
@@ -86,6 +87,7 @@ let auth,
 	connected = false,
 	connectionRef = null,
 	presenceReady = false,
+	presenceHeartbeat = null,
 	specialInvites = {},
 	specialPeer = "",
 	specialClaiming = false,
@@ -1275,6 +1277,8 @@ const watch = (p, fn) => {
 	return off;
 };
 const stop = () => {
+	if (presenceHeartbeat) clearInterval(presenceHeartbeat);
+	presenceHeartbeat = null;
 	closeSurprise(false);
 	specialInvites = {};
 	specialPeer = "";
@@ -1318,6 +1322,23 @@ const stop = () => {
 	}
 	presenceReady = false;
 };
+function writePresence() {
+	if (!uid || !connected || !presenceReady || !connectionRef) return Promise.resolve();
+	return set(connectionRef, { state: document.hidden ? "background" : "active", updatedAt: serverTimestamp() })
+		.catch(e => console.warn("Presence update:", e.code || e.message));
+}
+function refreshPresenceIndicators() {
+	for (const indicator of document.querySelectorAll(".presence-dot[data-presence-user]"))
+		indicator.outerHTML = presenceIndicator(indicator.dataset.presenceUser);
+}
+async function removeOwnPresence() {
+	const ownRef = connectionRef;
+	if (!ownRef) return;
+	connectionRef = null;
+	presenceReady = false;
+	try { await set(ownRef, null); }
+	catch (e) { console.warn("Presence cleanup:", e.code || e.message); }
+}
 function fail(e) {
 	error =
 		e?.code === "PERMISSION_DENIED" || e?.code === "permission-denied"
@@ -1440,6 +1461,7 @@ async function join(user) {
 		serverOffset = Number(v) || 0;
 		applyTimeTheme();
 		clockReady = true;
+		refreshPresenceIndicators();
 		drawTyping();
 		tryOpenSurprise();
 		if (["home", "inbox", "notifications"].includes(screen)) render();
@@ -1448,6 +1470,7 @@ async function join(user) {
 		maintenance();
 	});
 	chatTimer = setInterval(() => {
+		refreshPresenceIndicators();
 		applyTimeTheme();
 		if (screen === "home" && homeGreeting !== greetingFor(serverNow())) render();
 		if (screen === "inbox" || screen === "notifications") updateRelativeTimes();
@@ -1456,13 +1479,10 @@ async function join(user) {
 		cleanChats();
 		maintenance();
 	}, 30000);
+	presenceHeartbeat = setInterval(writePresence, 60000);
 	watch("presence", v => {
 		presence = v || {};
-		if (screen === "home") render();
-		else {
-			for (const indicator of [el.querySelector(".chat-peer-presence"), roomChatEl?.querySelector(".chat-peer-presence")])
-				if (indicator) indicator.innerHTML = presenceIndicator(chatPeer);
-		}
+		refreshPresenceIndicators();
 	});
 	watch("userSessions/" + uid, v => {
 		index = v || {};
@@ -1488,7 +1508,7 @@ async function join(user) {
 				.then(() => {
 					if (!connected || connectionRef !== refForConnection) return;
 					presenceReady = true;
-					return set(refForConnection, document.hidden ? "background" : true);
+					return writePresence();
 				})
 				.catch(console.warn);
 		} else {
@@ -1503,11 +1523,9 @@ async function join(user) {
 	render();
 }
 function presenceIndicator(userId) {
-	const connections = Object.values(presence[userId] || {});
-	const active = connections.includes(true);
-	const state = active ? "active" : connections.length ? "background" : "offline";
-	const label = active ? "Aktif di aplikasi" : connections.length ? "Terhubung di latar" : "Offline";
-	return `<span class="presence-dot ${state}" role="img" aria-label="${label}" title="${label}">${state === "offline" ? "○" : "●"}</span>`;
+	const state = presenceState(presence[userId], serverNow());
+	const label = state === "active" ? "Aktif di aplikasi" : state === "background" ? "Terhubung di latar" : "Offline";
+	return `<span class="presence-dot ${state}" data-presence-user="${esc(userId)}" role="img" aria-label="${label}" title="${label}">${state === "offline" ? "○" : "●"}</span>`;
 }
 function syncSessions() {
 	for (let id of Object.keys(sessionUnsubs))
@@ -2397,6 +2415,7 @@ el.addEventListener("click", e => {
 		}
 		if (a === "logout") {
 			if (uid) clearAccountDrafts(uid);
+			await removeOwnPresence();
 			await signOut(auth);
 			return;
 		}
@@ -2591,7 +2610,7 @@ document.addEventListener("visibilitychange", () => {
 	else drawTyping();
 	if (!document.hidden && screen === "home" && homeGreeting !== greetingFor(serverNow())) render();
 	if (connected && presenceReady && connectionRef)
-		set(connectionRef, document.hidden ? "background" : true).catch(console.warn);
+		writePresence();
 	if (!document.hidden) {
 		drawChat();
 		cleanChats();
