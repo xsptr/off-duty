@@ -1,5 +1,11 @@
 # Migrasi dan publikasi — edisi game berdua
 
+## Koreksi stiker memakai kode mockup interaktif — versi 2026-12-31-2
+
+Jika versi `2026-12-31-1` sudah terbit, unggah `index.html`, `assets/app.js`, `assets/style.css`, `assets/stickers.js`, dan modul baru `assets/mockup-stickers.js`. Tunggu GitHub Pages selesai menerbitkan, kemudian unggah `version.json` **terakhir**. Aplikasi yang sudah memuat pemeriksa versi `-1` akan menampilkan banner **Perbarui** setelah penanda berubah ke `-2`. Jangan mengganti `assets/config.js`; tidak ada perubahan Firebase Rules atau database.
+
+Tiga contoh tiap paket memakai fungsi SVG dari mockup interaktif yang dikirim pengguna. Sembilan stiker lama lainnya tetap tersedia dengan ID yang sama dan adegan tambahan dalam gaya yang seragam. Riwayat stiker lama akan tampil menggunakan desain baru ketika klien memuat versi ini. Uji pada dua akun, terutama picker Marmut pada ponsel dan stiker di gelembung chat.
+
 ## Rilis banner pembaruan dan stiker ekspresif — 31 Desember 2026
 
 Jika rilis **Home Senada dan Status Custom** 28 Desember sudah aktif, **Firebase Rules tidak berubah** pada rilis ini. Database dan akun lama tetap digunakan. Jangan hapus node chat, stiker, atau presence. `assets/config.js` tidak ada dalam ZIP; pertahankan file yang sudah aktif di repository.

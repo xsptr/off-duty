@@ -1,3 +1,8 @@
+# 2026-12-31-2 — Stiker mengikuti kode mockup interaktif
+
+- Tiga stiker contoh pada masing-masing paket memakai fungsi SVG dari mockup yang diberikan pengguna, termasuk Marmut **Salting!**, **Ngumpet**, dan **Hai~**. Sembilan stiker lain dirender dengan fungsi yang sama dan adegan tambahan agar 18 ID tetap didukung.
+- Ukuran pratinjau stiker pada picker mengikuti lebar sel seperti mockup. Versi aplikasi, CSS, dan penanda rilis dinaikkan ke `2026-12-31-2`. Firebase Rules tidak berubah.
+
 # 2026-12-31 — Banner pembaruan dan stiker ekspresif
 
 - Banner versi baru di bagian atas aplikasi, terpisah dari notifikasi Firebase. Pemeriksaan memakai `version.json` tanpa cache saat dibuka, saat tab aktif kembali, dan tiap lima menit. Tombol **Nanti** menunda; tombol **Perbarui** meminta konfirmasi bila ada foto yang belum dikirim, menyimpan draf teks, lalu memuat URL HTML dengan versi baru. Toast tampil di bawah banner.

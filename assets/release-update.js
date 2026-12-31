@@ -1,5 +1,5 @@
 // Each published release must change this value and version.json together.
-export const BUILD_VERSION = "2026-12-31-1";
+export const BUILD_VERSION = "2026-12-31-2";
 const MARKER_URL = new URL("../version.json", import.meta.url);
 export function newerRelease(candidate, current = BUILD_VERSION) {
   const parts = value => /^\d{4}-\d{2}-\d{2}-\d+$/.test(value) ? value.split("-").map(Number) : null;

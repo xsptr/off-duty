@@ -6,7 +6,7 @@ import { kanaOnly, kotobaPool, kotobaFields, kotobaCategories } from "./kotoba.j
 import { ladders, snakes, legacyPrompts, promptSquares, promptForBoard, initialBoard, squares, rolledBoard, movedBoard, answeredBoard } from "./snake.js?v=20261216-5";
 import { quickReactions, reactionOptions, nextReaction } from "./chat-reactions.js?v=20261222-1";
 import { presenceState } from "./presence.mjs?v=20261228-1";
-import { stickers, stickerById, stickerSvg } from "./stickers.js?v=20261231-1";
+import { stickers, stickerById, stickerSvg } from "./stickers.js?v=20261231-2";
 import { startReleaseMonitor } from "./release-update.js?v=20261231-1";
 import { addReceipt, receipt, counters, publicSummary, wibDay, achievementLabels, awardAuthor } from "./statistics.js?v=20261210-9";
 import { modesFor, poolFor, choosePool, questionCountForSession, selectionFieldsForSession, customData, customLabel } from "./questions.js?v=20261210-9";
