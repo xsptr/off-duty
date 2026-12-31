@@ -1,5 +1,16 @@
 # Migrasi dan publikasi — edisi game berdua
 
+## Rilis banner pembaruan dan stiker ekspresif — 31 Desember 2026
+
+Jika rilis **Home Senada dan Status Custom** 28 Desember sudah aktif, **Firebase Rules tidak berubah** pada rilis ini. Database dan akun lama tetap digunakan. Jangan hapus node chat, stiker, atau presence. `assets/config.js` tidak ada dalam ZIP; pertahankan file yang sudah aktif di repository.
+
+1. Cadangkan isi repository. Salin seluruh isi folder `off-duty/` dari ZIP ke root repository `xsptr/off-duty`, tanpa menghapus `assets/config.js` aktif. Jika menyalin lewat Git, commit semua file baru kecuali `version.json`, lalu push dan tunggu GitHub Pages selesai terbit. Pastikan `index.html`, `assets/app.js`, `assets/style.css`, `assets/stickers.js`, dan `assets/release-update.js` sudah dapat dimuat.
+2. Terbitkan `version.json` **terakhir** dengan isi versi yang sama seperti `BUILD_VERSION` di `assets/release-update.js` (`2026-12-31-1`). Pada rilis berikutnya, naikkan kedua nilai itu, versi URL `app.js` dan `style.css` di `index.html`, serta versi impor modul yang diubah. Unggah aplikasi lebih dulu, baru penanda versi setelah Pages selesai menerbitkan. Dengan begitu klien lama tidak ditawari reload sebelum aset rilis tersedia.
+3. Karena versi lama belum memiliki pemeriksa versi, **kedua pemain perlu refresh manual sekali pada rilis ini**. Rilis berikutnya akan menampilkan banner di atas ketika aplikasi dibuka, tab kembali terlihat, atau sekitar tiap lima menit selama tab aktif. Tombol **Nanti** menutupnya untuk kunjungan saat itu; **Perbarui** memuat ulang melalui URL yang memintas cache HTML. Jika ada foto yang belum dikirim, pemain mendapat konfirmasi sebelum reload; draf teks chat disimpan lokal.
+4. Uji pada dua akun: stiker 18 jenis tampil di chat pribadi dan chat ruang game, balas/reaksi/sematkan stiker, stiker lama dengan ID yang sama, serta clear chat. Periksa tema pagi/siang/malam dan lebar iPhone 11. Uji banner dengan menaikkan versi di `version.json` pada lingkungan uji, lalu kembalikan sebelum rilis produksi. Banner terpisah dari Firebase Notifications dan tidak mengubah badge.
+
+Tes lokal: `node tools/test-core.mjs`, `node tools/test-chat-sticker-pin.mjs`, dan `node tools/test-release-update.mjs`. Tidak ada migrasi Firebase atau perubahan Rules untuk pembaruan ini. Bila rilis presence sebelumnya belum pernah dipasang, baca bagian migrasi presence di bawah dan terbitkan Rules yang menyertainya terlebih dahulu.
+
 ## Pertahankan database dan akun
 
 Database lama **tidak perlu dihapus atau diimpor ulang**. Gunakan project Firebase, akun Authentication, URL Realtime Database, dan `assets/config.js` yang sedang dipakai. Empat game yang ditarik dari menu tetap ada di hasil dan statistik lama; data lama tidak dihapus oleh pembaruan ini. Enam game baru memakai sesi, jawaban, notifikasi, statistik, dan riwayat pertanyaan yang sama. Statistik permanen tidak direset.
@@ -74,7 +85,7 @@ Jika paket Presence Heartbeat sebelumnya sudah terbit, cukup ganti `assets/style
 
 # Kartu Home dan status custom (28 Desember 2026)
 
-Jika rilis Presence Kontras Malam sudah terpasang, ganti `index.html`, `assets/app.js`, dan `assets/style.css` dari ZIP ini di repository. Pertahankan `assets/config.js`. Tunggu GitHub Pages terbit dan refresh kedua perangkat; URL aset utama sudah memakai `v=20261228-3`. Firebase Rules tidak perlu diterbitkan lagi: `profiles/{uid}/status` sebelumnya sudah menerima teks hingga 40 karakter. Jika rilis Presence Heartbeat belum dipasang, terbitkan `database.rules.json` dari ZIP lengkap ini di Realtime Database Rules **sebelum** file aplikasi.
+Jika rilis Presence Kontras Malam sudah terpasang, ganti `index.html`, `assets/app.js`, dan `assets/style.css` dari ZIP ini di repository. Pertahankan `assets/config.js`. Banner sapaan mempertahankan gradasi asli. Tunggu GitHub Pages terbit dan refresh kedua perangkat; URL aplikasi memakai `app.js?v=20261228-3` dan stylesheet memakai `style.css?v=20261228-4`. Firebase Rules tidak perlu diterbitkan lagi: `profiles/{uid}/status` sebelumnya sudah menerima teks hingga 40 karakter. Jika rilis Presence Heartbeat belum dipasang, terbitkan `database.rules.json` dari ZIP lengkap ini di Realtime Database Rules **sebelum** file aplikasi.
 
 Uji singkat: pada satu akun buka Profile, pilih **Tulis status sendiri…**, isi teks, simpan, lalu lihat status itu pada "The usual suspects" di akun lain tanpa refresh. Pilih kembali status bawaan dan simpan. Periksa kartu Home dan indikator pada tema pagi, siang, dan malam. Pemain yang belum refresh tetap dapat membaca teks status baru, tetapi tampilan pilihan status custom hanya tersedia setelah refresh.
 

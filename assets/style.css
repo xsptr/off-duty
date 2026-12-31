@@ -314,3 +314,12 @@ body:not(.locked) .room-chat-sheet .chat-compose-row textarea{min-width:0;flex:1
 body:not(.locked) .chat-card .chat-compose-row [data-chat-send],
 body:not(.locked) .room-chat-sheet .chat-compose-row [data-chat-send]{min-height:45px;padding:8px 11px}
 @media(max-width:360px){body:not(.locked) .chat-card .chat-compose-row .chat-attach,body:not(.locked) .room-chat-sheet .chat-compose-row .chat-attach{min-width:35px;width:35px}body:not(.locked) .chat-card .chat-compose-row .sticker-trigger,body:not(.locked) .room-chat-sheet .chat-compose-row .sticker-trigger{width:28px}body:not(.locked) .chat-card .chat-compose-row [data-chat-send],body:not(.locked) .room-chat-sheet .chat-compose-row [data-chat-send]{padding:8px}}
+
+/* Release prompt stays above the chat, with transient toasts immediately below. */
+.v12-toast{top:calc(max(12px,env(safe-area-inset-top)) + var(--toast-offset,0px))}
+.release-banner[hidden]{display:none}
+.release-banner{position:fixed;z-index:1050;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:space-between;gap:10px;width:min(calc(100% - 24px),496px);min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--card,#fffdf7);color:var(--ink,#39352e);box-shadow:0 12px 32px #10152252}
+.release-banner-copy{display:grid;min-width:0;font-size:12px;line-height:1.25}.release-banner-copy strong{font-size:13px}.release-banner-copy span{color:var(--muted,#786b5e);margin-top:3px}
+.release-banner-actions{display:flex;flex:none;gap:4px}.release-banner-actions button{min-height:39px;padding:6px 9px;border:0;border-radius:9px;font-size:12px}.release-banner-actions [data-release-later]{background:transparent;color:var(--ink,#39352e)}.release-banner-actions [data-release-update]{background:var(--button-bg,#39352e);color:var(--button-ink,#fff)}
+body.release-pending .v12-toast{top:calc(max(8px,env(safe-area-inset-top)) + 72px + var(--toast-offset,0px))}
+@media(max-width:360px){.release-banner{gap:5px;padding:8px}.release-banner-actions button{padding:5px 7px}.release-banner-copy span{font-size:11px}}

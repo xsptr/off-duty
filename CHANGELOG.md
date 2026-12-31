@@ -1,3 +1,9 @@
+# 2026-12-31 — Banner pembaruan dan stiker ekspresif
+
+- Banner versi baru di bagian atas aplikasi, terpisah dari notifikasi Firebase. Pemeriksaan memakai `version.json` tanpa cache saat dibuka, saat tab aktif kembali, dan tiap lima menit. Tombol **Nanti** menunda; tombol **Perbarui** meminta konfirmasi bila ada foto yang belum dikirim, menyimpan draf teks, lalu memuat URL HTML dengan versi baru. Toast tampil di bawah banner.
+- Mendesain ulang 18 stiker inline SVG dengan adegan dan pose berbeda untuk Kucing, Panda, dan Marmut. Label **Oyasumi** dan **Ohayoo** diterapkan. Marmut berbadan bulat, bertelinga kecil, tanpa garis putih menyerupai gigi. ID stiker tetap, sehingga pesan lama dan aturan Firebase yang membatasi ID tetap kompatibel.
+- Mengubah `index.html`, `assets/app.js`, `assets/style.css`, `assets/stickers.js`; menambah `assets/release-update.js`, `version.json`, dan tes banner. Firebase Rules serta skema data tidak berubah.
+
 # Menu aktif, pesan baru, dan jam chat malam — 2026-12-21
 - Menu bawah menampilkan garis kecil dan teks tebal pada halaman aktif; chat dan halaman People terkait tetap menunjuk People, sedangkan undangan dan room permainan menunjuk Games. Bar tetap menyatu.
 - Lencana kecil pada People menunjukkan pesan chat belum dibaca, dan pada Inbox menunjukkan nudge atau catatan belum dibaca. Jumlah diperbarui secara real-time; pesan dianggap terbaca saat chat dibuka, sedangkan nudge/catatan saat Inbox dilihat. Notifikasi lain tetap berada di halaman Notifications.
@@ -158,3 +164,14 @@
 - Realtime Database Rules tetap menerima format presence lama selama penerapan bertahap. Cabang rules selain presence tidak diubah; data akun, chat, dan game tetap digunakan.
 - Versi cache `index.html` dinaikkan agar ponsel mengambil aplikasi yang baru.
 
+# Kontras indikator pada tema malam (28 Desember 2026)
+
+- Kartu "The usual suspects" menggunakan latar slate saat tema malam. Lingkaran putih (offline), titik gelap (latar belakang), dan titik hijau (aktif) sekarang terlihat di kartu tersebut.
+- Hanya `assets/style.css` dan versi cache CSS pada `index.html` yang berubah dari paket Presence Heartbeat. Data dan Firebase Rules tidak berubah.
+
+# Kartu Home senada dan status custom (28 Desember 2026)
+
+- Kartu pemain pada "The usual suspects" kini memakai `--surface`, sama dengan "Masih ada giliran" dan kartu game di "Pilih suasananya" pada tema pagi, siang, dan malam.
+- Banner sapaan Home mempertahankan gradasi dan ilustrasi waktu asli. Kartu pemain, giliran, dan game memakai warna permukaan yang sama; aksen oranye tambahan dipusatkan pada tombol dan navigasi bawah. Indikator offline, di latar, dan aktif tetap dibedakan pada kartu malam.
+- Di Profile, pemain dapat memilih status bawaan atau menulis status sendiri hingga 40 karakter. Status disimpan ke field `profiles/{uid}/status` yang sudah digunakan, sehingga akun dan data lama tetap kompatibel.
+- Tidak ada perubahan Firebase Rules. Cache `app.js` memakai `20261228-3` dan CSS memakai `20261228-4`.
